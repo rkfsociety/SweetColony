@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,8 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-
-private const val CELL = 10
 
 @Composable
 fun LevelScreen(
@@ -90,15 +89,18 @@ fun LevelScreen(
             Text("Уровень $levelNumber", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Field(game)
         }
 
         // поле гнёзд 4×4 прибито к низу экрана
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
         NestArrivals(game)
         Spacer(Modifier.height(12.dp))
     }
@@ -135,60 +137,69 @@ fun LevelScreen(
  */
 @Composable
 private fun Field(game: Game) {
-    Box(
-        modifier = Modifier
-            .width((Game.W * CELL).dp)
-            .height(((Game.H + 3) * CELL).dp)
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
     ) {
-        // фон: яма, картина из сахара
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val cs = size.width / Game.W
-            // яма (ряд y=0)
-            drawRoundRect(
-                color = Color(0xFF120A05),
-                topLeft = Offset(Game.PIT_X0 * cs, 0f),
-                size = Size((Game.PIT_X1 - Game.PIT_X0 + 1) * cs, cs * 1.2f),
-                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-            )
-            // сахар
-            val sugar = game.sugarLeft
-            for (y in 0 until Game.H) for (x in 0 until Game.W) {
-                val c = game.grid[y][x]
-                if (c < 0) continue
+        val totalRows = Game.H + 3
+        val cellDp = minOf(maxWidth / Game.W, maxHeight / totalRows)
+        Box(
+            modifier = Modifier
+                .width(cellDp * Game.W)
+                .height(cellDp * totalRows)
+        ) {
+            // фон: яма, картина из сахара
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val cs = size.width / Game.W
+                // яма (ряд y=0)
                 drawRoundRect(
-                    color = levelPalette[c],
-                    topLeft = Offset(x * cs + 0.5f, (y + 1) * cs + 0.5f),
-                    size = Size(cs - 1, cs - 1),
-                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                    color = Color(0xFF120A05),
+                    topLeft = Offset(Game.PIT_X0 * cs, 0f),
+                    size = Size((Game.PIT_X1 - Game.PIT_X0 + 1) * cs, cs * 1.2f),
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
                 )
-                drawRect(
-                    color = Color.White.copy(alpha = 0.3f),
-                    topLeft = Offset(x * cs + 1.5f, (y + 1) * cs + 1.5f),
-                    size = Size(cs * 0.32f, cs * 0.32f),
-                )
+                // сахар
+                val sugar = game.sugarLeft
+                for (y in 0 until Game.H) for (x in 0 until Game.W) {
+                    val c = game.grid[y][x]
+                    if (c < 0) continue
+                    drawRoundRect(
+                        color = levelPalette[c],
+                        topLeft = Offset(x * cs + 0.5f, (y + 1) * cs + 0.5f),
+                        size = Size(cs - 1, cs - 1),
+                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                    )
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.3f),
+                        topLeft = Offset(x * cs + 1.5f, (y + 1) * cs + 1.5f),
+                        size = Size(cs * 0.32f, cs * 0.32f),
+                    )
+                }
             }
-        }
-        // панель гнёзд (ряд y = PANEL_Y)
-        NestPanel(
-            game = game,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
-        // муравьи поверх всего
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val cs = size.width / Game.W
-            for (ant in game.ants) {
-                if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
-                drawCircle(
-                    color = levelPalette[ant.colorIndex],
-                    radius = cs * 0.32f,
-                    center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
-                )
-                if (ant.carrying) {
+            // панель гнёзд (ряд y = PANEL_Y)
+            NestPanel(
+                game = game,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter),
+            )
+            // муравьи поверх всего
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val cs = size.width / Game.W
+                for (ant in game.ants) {
+                    if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
                     drawCircle(
-                        color = Color.White,
-                        radius = cs * 0.14f,
+                        color = levelPalette[ant.colorIndex],
+                        radius = cs * 0.32f,
                         center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
                     )
+                    if (ant.carrying) {
+                        drawCircle(
+                            color = Color.White,
+                            radius = cs * 0.14f,
+                            center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
+                        )
+                    }
                 }
             }
         }
@@ -200,7 +211,7 @@ private fun Field(game: Game) {
 private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]

@@ -30,6 +30,7 @@ class Ant(colorIndex: Int, x: Float, y: Float) {
     var carrying by mutableStateOf(false)
     var path: List<P> = emptyList()
     var stuck by mutableStateOf(false)
+    var stuckVersion = -1
     var done = false
     val cell: P get() = P(x.roundToInt(), y.roundToInt())
 }
@@ -58,6 +59,7 @@ class Game(val levelNumber: Int) {
 
     private val queue = ArrayDeque<Nest>()
     private var tickCount = 0L
+    private var gridVersion = 0
 
     init {
         setupNests()
@@ -68,11 +70,17 @@ class Game(val levelNumber: Int) {
         for (row in grid) for (c in row) if (c >= 0) counts[c]++
         sugarLeft = counts.sum()
         val rnd = Random(levelNumber * 31L + 7)
+        val minNest = 4
+        val maxNest = if (sugarLeft > 350) 10 else 8
         val nests = mutableListOf<Nest>()
         for (color in counts.indices) {
             var n = counts[color]
             while (n > 0) {
-                val size = if (n <= 5) n else 2 + rnd.nextInt(4) // 2..5
+                val size = when {
+                    n <= maxNest -> n
+                    n < minNest * 2 -> n / 2
+                    else -> minNest + rnd.nextInt(maxNest - minNest + 1)
+                }
                 nests.add(Nest(color, size))
                 n -= size
             }
@@ -139,6 +147,7 @@ class Game(val levelNumber: Int) {
     }
 
     private fun stepAnt(ant: Ant, dt: Double) {
+        if (ant.stuck && ant.stuckVersion == gridVersion) return
         var dist = (SPEED * dt).toFloat()
         while (dist > 0) {
             if (ant.path.isEmpty()) {
@@ -175,6 +184,7 @@ class Game(val levelNumber: Int) {
         if (!ant.carrying && cell.y in 1..H && grid[cell.y - 1][cell.x] == ant.colorIndex) {
             grid[cell.y - 1][cell.x] = -1
             sugarLeft--
+            gridVersion++
             ant.carrying = true
             ant.path = emptyList()
         }
@@ -186,13 +196,26 @@ class Game(val levelNumber: Int) {
     private fun plan(ant: Ant) {
         if (ant.carrying) {
             val pit = pitXs().mapTo(HashSet()) { P(it, 0) }
-            ant.path = bfs(ant.cell, pit) ?: run { ant.stuck = true; return }
+            ant.path = bfs(ant.cell, pit) ?: run {
+                ant.stuck = true
+                ant.stuckVersion = gridVersion
+                return
+            }
         } else {
             val targets = sugarCellsOf(ant.colorIndex)
-            if (targets.isEmpty()) { ant.stuck = true; return }
-            ant.path = bfs(ant.cell, targets) ?: run { ant.stuck = true; return }
+            if (targets.isEmpty()) {
+                ant.stuck = true
+                ant.stuckVersion = gridVersion
+                return
+            }
+            ant.path = bfs(ant.cell, targets) ?: run {
+                ant.stuck = true
+                ant.stuckVersion = gridVersion
+                return
+            }
         }
         ant.stuck = false
+        ant.stuckVersion = -1
     }
 
     private fun sugarCellsOf(colorIndex: Int): Set<P> {
@@ -248,17 +271,18 @@ class Game(val levelNumber: Int) {
         const val TAG = "SweetColony"
         const val W = Pictures.W
         const val H = Pictures.H
-        const val PIT_X0 = 7
-        const val PIT_X1 = 14
+        const val PIT_W = 12
+        const val PIT_X0 = (W - PIT_W) / 2
+        const val PIT_X1 = PIT_X0 + PIT_W - 1
         const val CORRIDOR_Y = H + 1
         const val PANEL_Y = H + 2
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
-        const val SPEED = 8.0          // клеток в секунду
-        const val SPAWN_INTERVAL = 0.5 // секунд между выходами муравьёв из гнезда
+        const val SPEED = 11.0          // клеток в секунду
+        const val SPAWN_INTERVAL = 0.45 // секунд между выходами муравьёв из гнезда
 
-        fun panelX(i: Int) = 3 + i * 3
+        fun panelX(i: Int) = ((i + 0.5) * W / PANEL).toInt().coerceIn(0, W - 1)
         fun pitXs(): IntRange = PIT_X0..PIT_X1
     }
 }

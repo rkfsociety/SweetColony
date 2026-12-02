@@ -15,8 +15,8 @@ import kotlin.random.Random
  * контур = заполненная клетка, у которой есть пустой сосед.
  */
 object Pictures {
-    const val W = 22
-    const val H = 28
+    const val W = 36
+    const val H = 44
 
     /** 0 — пусто, 1 — тело мотива, 2 — акцент. */
     private typealias ShapeFn = (Double, Double) -> Int
@@ -25,12 +25,19 @@ object Pictures {
         val rnd = Random(levelNumber * 1_000_003L)
         val grid = Array(H) { IntArray(W) { -1 } }
 
-        // 3 разных цвета из палитры: контур, заливка, акцент
-        val colors = (0..5).shuffled(rnd)
-        val cOut = colors[0]; val cFill = colors[1]; val cAcc = colors[2]
+        // Палитра уровня: контур, слои заливки (растут с уровнем) и акцент
+        val colors = levelPalette.indices.shuffled(rnd)
+        val cOut = colors[0]
+        val cFill = colors[1]
+        val cAcc = colors[2]
+        val cMid = colors[3]
+        val cCore = colors[4]
 
         val shape = motifs[rnd.nextInt(motifs.size)]
-        val s = 7.0 // масштаб: мотив ~14x14 клеток по центру, поля пустые (пути муравьёв)
+        // Масштаб растёт с номером уровня: от ~11.5 (уровень 1) до ~14.8 (уровень 15+),
+        // оставляя минимум 2 клетки коридора по краям для пути муравьёв.
+        val progress = ((levelNumber - 1).coerceIn(0, 14)) / 14.0
+        val s = 11.5 + progress * 3.3
         val cx = (W - 1) / 2.0
         val cy = (H - 1) / 2.0
 
@@ -43,14 +50,49 @@ object Pictures {
                 accent[y][x] = v == 2
             }
         }
-        // раскраска: контур по границе, внутри заливка, акцент поверх
+
+        // Расстояние каждой заполненной клетки до границы мотива (для слоёв раскраски)
+        val dist = Array(H) { IntArray(W) }
+        val queue = ArrayDeque<P>()
+        val dirs = arrayOf(P(1, 0), P(-1, 0), P(0, 1), P(0, -1))
         for (y in 0 until H) for (x in 0 until W) {
             if (!solid[y][x]) continue
-            val edge = listOf(P(x + 1, y), P(x - 1, y), P(x, y + 1), P(x, y - 1))
-                .any { it.x !in 0 until W || it.y !in 0 until H || !solid[it.y][it.x] }
+            val isEdge = dirs.any { d ->
+                val nx = x + d.x; val ny = y + d.y
+                nx !in 0 until W || ny !in 0 until H || !solid[ny][nx]
+            }
+            if (isEdge) {
+                dist[y][x] = 1
+                queue.addLast(P(x, y))
+            }
+        }
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            val nextDist = dist[cur.y][cur.x] + 1
+            for (d in dirs) {
+                val nx = cur.x + d.x; val ny = cur.y + d.y
+                if (nx in 0 until W && ny in 0 until H && solid[ny][nx] && dist[ny][nx] == 0) {
+                    dist[ny][nx] = nextDist
+                    queue.addLast(P(nx, ny))
+                }
+            }
+        }
+
+        val layers = when {
+            levelNumber >= 7 -> 3
+            levelNumber >= 3 -> 2
+            else -> 1
+        }
+
+        // Раскраска: акцент поверх, контур по границе, внутри 1–3 слоя заливки
+        for (y in 0 until H) for (x in 0 until W) {
+            if (!solid[y][x]) continue
+            val d = dist[y][x]
             grid[y][x] = when {
                 accent[y][x] -> cAcc
-                edge -> cOut
+                d == 1 -> cOut
+                layers >= 3 && d >= 6 -> cCore
+                layers >= 2 && d >= 4 -> cMid
                 else -> cFill
             }
         }
