@@ -310,33 +310,34 @@ private fun Field(game: Game) {
                         )
                         // сахарные кубики с гранями и бликом
                         val sugar = game.sugarLeft
-                        val cr = CornerRadius(1.2.dp.toPx())
+                        val cr = CornerRadius((cs * 0.18f).coerceAtLeast(1f))
+                        val pad = (cs * 0.06f).coerceAtLeast(0.3f)
+                        val s = cs - pad * 2f
                         for (y in 0 until Game.H) for (x in 0 until Game.W) {
                             val c = game.grid[y][x]
                             if (c < 0) continue
                             val px = x * cs
                             val py = (y + 1) * cs
-                            val s = cs - 0.8f
                             drawRoundRect(
                                 color = darkPalette[c],
-                                topLeft = Offset(px + 0.4f, py + 0.4f),
+                                topLeft = Offset(px + pad, py + pad),
                                 size = Size(s, s),
                                 cornerRadius = cr,
                             )
                             drawRoundRect(
                                 color = levelPalette[c],
-                                topLeft = Offset(px + 0.4f, py + 0.4f),
+                                topLeft = Offset(px + pad, py + pad),
                                 size = Size(s, s * 0.80f),
                                 cornerRadius = cr,
                             )
                             drawRect(
                                 color = lightPalette[c],
-                                topLeft = Offset(px + 0.8f, py + 0.7f),
-                                size = Size(s - 0.8f, s * 0.22f),
+                                topLeft = Offset(px + pad + 0.3f, py + pad + 0.2f),
+                                size = Size((s - 0.6f).coerceAtLeast(0.5f), s * 0.22f),
                             )
                             drawRect(
                                 color = Color.White.copy(alpha = 0.48f),
-                                topLeft = Offset(px + 1.2f, py + 1.0f),
+                                topLeft = Offset(px + pad + 0.5f, py + pad + 0.4f),
                                 size = Size(s * 0.28f, s * 0.22f),
                             )
                         }

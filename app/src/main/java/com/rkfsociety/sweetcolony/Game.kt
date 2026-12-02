@@ -358,7 +358,7 @@ class Game(
         const val TAG = "SweetColony"
         const val W = Pictures.W
         const val H = Pictures.H
-        const val PIT_W = 16
+        const val PIT_W = 32
         const val PIT_X0 = (W - PIT_W) / 2
         const val PIT_X1 = PIT_X0 + PIT_W - 1
         const val CORRIDOR_Y = H + 1
@@ -367,8 +367,8 @@ class Game(
         const val COLS = 4
         const val VISIBLE = 4
         const val MAX_NEST_ANTS = 99
-        const val SPEED = 15.0          // клеток в секунду
-        const val SPAWN_INTERVAL = 0.4  // секунд между выходами муравьёв из гнезда
+        const val SPEED = 24.0          // клеток в секунду
+        const val SPAWN_INTERVAL = 0.35 // секунд между выходами муравьёв из гнезда
 
         fun panelX(i: Int) = ((i + 0.5) * W / PANEL).toInt().coerceIn(0, W - 1)
         fun pitXs(): IntRange = PIT_X0..PIT_X1

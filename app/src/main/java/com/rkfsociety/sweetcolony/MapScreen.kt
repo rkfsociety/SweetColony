@@ -214,12 +214,12 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
     }
 }
 
-/** Миниатюра сахарной картины уровня (сэмплируется с шагом 2 для скорости). */
+/** Миниатюра сахарной картины уровня (сэмплируется с шагом 4 для скорости). */
 @Composable
 private fun MiniPicturePreview(level: Int, modifier: Modifier = Modifier) {
     val grid = remember(level) { Pictures.generate(level) }
     Canvas(modifier = modifier) {
-        val step = 2
+        val step = 4
         val cols = Pictures.W / step
         val rows = Pictures.H / step
         val cs = minOf(size.width / cols, size.height / rows)

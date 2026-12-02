@@ -15,8 +15,8 @@ import kotlin.random.Random
  * контур = заполненная клетка, у которой есть пустой сосед.
  */
 object Pictures {
-    const val W = 50
-    const val H = 62
+    const val W = 100
+    const val H = 124
 
     /** 0 — пусто, 1 — тело мотива, 2 — акцент. */
     private typealias ShapeFn = (Double, Double) -> Int
@@ -34,10 +34,10 @@ object Pictures {
         val cCore = colors[4]
 
         val shape = motifs[rnd.nextInt(motifs.size)]
-        // Масштаб растёт с номером уровня: от ~16.3 (уровень 1) до ~21.0 (уровень 15+),
-        // оставляя минимум 2 клетки коридора по краям для пути муравьёв.
-        val progress = ((levelNumber - 1).coerceIn(0, 14)) / 14.0
-        val s = 16.3 + progress * 4.7
+        // Масштаб растёт с номером уровня: от ~18.0 (уровень 1) до ~42.0 (уровень 25+),
+        // что даёт до 4× больше сахара на старших уровнях при сохранении коридора по краям.
+        val progress = ((levelNumber - 1).coerceIn(0, 24)) / 24.0
+        val s = 18.0 + progress * 24.0
         val cx = (W - 1) / 2.0
         val cy = (H - 1) / 2.0
 
@@ -84,6 +84,9 @@ object Pictures {
             else -> 1
         }
 
+        val midDist = (s * 0.30).toInt().coerceAtLeast(4)
+        val coreDist = (s * 0.55).toInt().coerceAtLeast(7)
+
         // Раскраска: акцент поверх, контур по границе, внутри 1–3 слоя заливки
         for (y in 0 until H) for (x in 0 until W) {
             if (!solid[y][x]) continue
@@ -91,8 +94,8 @@ object Pictures {
             grid[y][x] = when {
                 accent[y][x] -> cAcc
                 d == 1 -> cOut
-                layers >= 3 && d >= 10 -> cCore
-                layers >= 2 && d >= 6 -> cMid
+                layers >= 3 && d >= coreDist -> cCore
+                layers >= 2 && d >= midDist -> cMid
                 else -> cFill
             }
         }
