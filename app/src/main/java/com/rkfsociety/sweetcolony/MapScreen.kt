@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -38,15 +39,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Карта уровней: путь из узлов с мини-превью сахарной картины.
+ * Бесконечная карта уровней: путь из узлов с мини-превью сахарной картины.
  * Базово доступен только первый уровень; следующий открывается
  * после прохождения предыдущего (прогресс в SharedPreferences).
  */
-private const val LEVEL_COUNT = 20
-
 @Composable
 fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
-    val completedCount = (unlocked - 1).coerceIn(0, LEVEL_COUNT)
+    val completedCount = (unlocked - 1).coerceAtLeast(0)
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (unlocked - 2).coerceAtLeast(0),
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -88,7 +90,7 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    text = "$completedCount / $LEVEL_COUNT",
+                    text = "✓ $completedCount",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = SweetPalette.honey,
@@ -96,22 +98,23 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 36.dp),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            repeat(LEVEL_COUNT) { i ->
-                val level = i + 1
-                LevelNode(
-                    level = level,
-                    unlockedMax = unlocked,
-                    onClick = { onLevelSelected(level) },
-                )
-                if (i < LEVEL_COUNT - 1) {
+            items(count = Int.MAX_VALUE, key = { it }) { index ->
+                val level = index + 1
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    LevelNode(
+                        level = level,
+                        unlockedMax = unlocked,
+                        onClick = { onLevelSelected(level) },
+                    )
                     val lit = level < unlocked
                     Box(
                         modifier = Modifier
