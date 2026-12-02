@@ -456,7 +456,7 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
     }
 }
 
-/** Поле 4×4 внизу экрана: гнёзда приходят снизу; тапать можно только верхнее. */
+/** Буфер (поле 4×4 внизу экрана): гнёзда приходят снизу; тапать можно только верхнее. */
 @Composable
 private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
     Box(
