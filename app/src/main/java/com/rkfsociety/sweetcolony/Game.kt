@@ -1,5 +1,10 @@
 package com.rkfsociety.sweetcolony
 
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.random.Random
 
 /** Точка расширенной сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор, H+2 — ряд панели. */
@@ -10,35 +15,38 @@ class Nest(val colorIndex: Int, val antsTotal: Int) {
     var antsLeft: Int = antsTotal
 }
 
-/** Муравей: позиция, несёт ли сахар, текущий путь. */
-class Ant(val colorIndex: Int, var x: Int, var y: Int) {
-    var carrying = false
+/** Муравей: позиция и статус — Compose-наблюдаемые, движение перерисовывает Canvas. */
+class Ant(colorIndex: Int, x: Int, y: Int) {
+    val colorIndex = colorIndex
+    var x by mutableStateOf(x)
+    var y by mutableStateOf(y)
+    var carrying by mutableStateOf(false)
     var path: List<P> = emptyList()
-    var stuck = false
+    var stuck by mutableStateOf(false)
     var done = false
     val p: P get() = P(x, y)
 }
 
 /**
- * Состояние уровня (M1). Вся логика — чистые шаги tick(), UI только рисует.
+ * Состояние уровня (M1). Состояние — Compose-наблюдаемое: тапы, движение
+ * муравьёв и сбор сахара автоматически перерисовывают UI.
  *
- * Раскладка (по docs/gdd.md): яма сверху над картиной; картина из сахара;
- * панель 6 ячеек под картиной; гнёзда приходят снизу в поле 4×4,
- * ставить можно только верхние; 1 муравей несёт 1 сахар своего цвета;
- * сквозь сахар проходить нельзя; победа — сахар кончился; поражение —
- * панель занята, а муравьям нечего собирать.
+ * Раскладка (docs/gdd.md): яма сверху; картина из сахара; панель 6 ячеек;
+ * поле 4×4 с гнёздами снизу (ставить только верхние); муравей несёт 1 сахар
+ * своего цвета, сквозь сахар не проходит; победа — сахар кончился;
+ * поражение — панель занята, а собирать нечего.
  */
 class Game(val levelNumber: Int) {
     val grid: Array<IntArray> = Pictures.generate(levelNumber)
-    val panel = arrayOfNulls<Nest>(PANEL)
-    val columns = Array(COLS) { ArrayDeque<Nest>() }
-    val ants = mutableListOf<Ant>()
+    val panel = mutableStateListOf<Nest?>(*Array<Nest?>(PANEL) { null })
+    val columns = List(COLS) { mutableStateListOf<Nest>() }
+    val ants = mutableStateListOf<Ant>()
 
-    var sugarLeft = 0
+    var sugarLeft by mutableStateOf(0)
         private set
-    var won = false
+    var won by mutableStateOf(false)
         private set
-    var lost = false
+    var lost by mutableStateOf(false)
         private set
 
     private val queue = ArrayDeque<Nest>()
@@ -82,6 +90,7 @@ class Game(val levelNumber: Int) {
         if (slot < 0) return false
         panel[slot] = col.removeFirst()
         refillColumns()
+        Log.d(TAG, "placeTopNest(col=$columnIndex) -> panel slot $slot")
         return true
     }
 
@@ -93,7 +102,7 @@ class Game(val levelNumber: Int) {
         // спавн муравьёв из гнёзд — по одному
         for (i in 0 until PANEL) {
             val nest = panel[i] ?: continue
-            if (nest.antsLeft > 0 && (tickCount + i * 3L) % 7L == 0L) {
+            if (nest.antsLeft > 0 && (tickCount + i * 3L) % 5L == 0L) {
                 nest.antsLeft--
                 ants.add(Ant(nest.colorIndex, panelX(i), PANEL_Y))
                 if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
@@ -107,7 +116,6 @@ class Game(val levelNumber: Int) {
             won = true
             return
         }
-        // поражение: продвинуться нечем
         val anyWorking = ants.any { !it.stuck }
         val panelFull = panel.all { it != null }
         val everythingSpent = panel.all { it == null } && columns.all { it.isEmpty() }
@@ -196,17 +204,18 @@ class Game(val levelNumber: Int) {
     }
 
     companion object {
+        const val TAG = "SweetColony"
         const val W = Pictures.W
         const val H = Pictures.H
-        const val PIT_X0 = 4
-        const val PIT_X1 = 9
+        const val PIT_X0 = 7
+        const val PIT_X1 = 14
         const val CORRIDOR_Y = H + 1
         const val PANEL_Y = H + 2
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
 
-        fun panelX(i: Int) = 2 + i * 2
+        fun panelX(i: Int) = 3 + i * 3
         fun pitXs(): IntRange = PIT_X0..PIT_X1
     }
 }

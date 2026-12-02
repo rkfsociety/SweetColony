@@ -1,5 +1,6 @@
 package com.rkfsociety.sweetcolony
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private const val CELL = 15
+private const val CELL = 10
 
 @Composable
 fun LevelScreen(
@@ -55,14 +56,11 @@ fun LevelScreen(
     var attempt by remember(levelNumber) { mutableIntStateOf(0) }
     val game = remember(levelNumber, attempt) { Game(levelNumber) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
-    // счётчик кадров: каждое изменение заставляет Compose перерисовать поле
-    var frame by remember(game) { mutableIntStateOf(0) }
 
     LaunchedEffect(game) {
         while (!game.won && !game.lost) {
             game.tick()
-            frame++
-            delay(120)
+            delay(100)
         }
     }
     LaunchedEffect(game.won, game.lost) {
@@ -93,11 +91,11 @@ fun LevelScreen(
         ) {
             Pit()
             Spacer(Modifier.height(4.dp))
-            PictureCanvas(game, frame)
-            CorridorCanvas(game, frame)
-            NestPanel(game, frame)
+            PictureCanvas(game)
+            CorridorCanvas(game)
+            NestPanel(game)
             Spacer(Modifier.height(8.dp))
-            NestArrivals(game, frame)
+            NestArrivals(game)
         }
     }
 
@@ -132,35 +130,36 @@ fun LevelScreen(
 private fun Pit() {
     Box(
         modifier = Modifier
-            .width((Game.W * CELL * 0.5f).dp)
-            .height(22.dp)
-            .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+            .width(((Game.PIT_X1 - Game.PIT_X0 + 1) * CELL).dp)
+            .height(18.dp)
+            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
             .background(Color(0xFF120A05)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("яма", fontSize = 10.sp, color = Color(0xFF8D6E63))
+        Text("яма", fontSize = 9.sp, color = Color(0xFF8D6E63))
     }
 }
 
 @Composable
-private fun PictureCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
+private fun PictureCanvas(game: Game) {
     Canvas(Modifier.size((Game.W * CELL).dp, (Game.H * CELL).dp)) {
         val cs = size.width / Game.W
-        // сахар
+        // сахар (считываем sugarLeft, чтобы перерисоваться при сборе)
+        val sugar = game.sugarLeft
         for (y in 0 until Game.H) for (x in 0 until Game.W) {
             val c = game.grid[y][x]
             if (c < 0) continue
             val base = levelPalette[c]
             drawRoundRect(
                 color = base,
-                topLeft = Offset(x * cs + 1, y * cs + 1),
-                size = Size(cs - 2, cs - 2),
-                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                topLeft = Offset(x * cs + 0.5f, y * cs + 0.5f),
+                size = Size(cs - 1, cs - 1),
+                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
             )
             // блик «сахарного кубика»
             drawRect(
                 color = Color.White.copy(alpha = 0.3f),
-                topLeft = Offset(x * cs + 2.5f, y * cs + 2.5f),
+                topLeft = Offset(x * cs + 1.5f, y * cs + 1.5f),
                 size = Size(cs * 0.32f, cs * 0.32f),
             )
         }
@@ -185,7 +184,7 @@ private fun PictureCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) 
 
 /** Полоска коридора между картиной и панелью — муравьи идут по ней. */
 @Composable
-private fun CorridorCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
+private fun CorridorCanvas(game: Game) {
     Canvas(Modifier.size((Game.W * CELL).dp, CELL.dp)) {
         val cs = size.width / Game.W
         for (ant in game.ants) {
@@ -201,7 +200,7 @@ private fun CorridorCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int)
 
 /** Панель 6 ячеек: поставленные гнёзда, из них выбегают муравьи. */
 @Composable
-private fun NestPanel(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
+private fun NestPanel(game: Game) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]
@@ -241,16 +240,16 @@ private fun NestPanel(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
 
 /** Поле 4×4: гнёзда приходят снизу; тапать можно только верхнее в колонке. */
 @Composable
-private fun NestArrivals(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun NestArrivals(game: Game) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(Game.COLS) { col ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(Game.VISIBLE) { row ->
-                    val nest = game.columns.getOrNull(col)?.getOrNull(row)
+                    val nest = game.columns[col].getOrNull(row)
                     val isTop = row == 0 && nest != null
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(
                                 if (nest != null) levelPalette[nest.colorIndex].copy(
@@ -265,7 +264,11 @@ private fun NestArrivals(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
                                 ) else Modifier
                             )
                             .then(
-                                if (isTop) Modifier.clickable { game.placeTopNest(col) } else Modifier
+                                if (isTop) Modifier.clickable {
+                                    Log.d(Game.TAG, "tap on arrivals col=$col")
+                                    val ok = game.placeTopNest(col)
+                                    Log.d(Game.TAG, "placeTopNest -> $ok")
+                                } else Modifier
                             ),
                         contentAlignment = Alignment.Center,
                     ) {

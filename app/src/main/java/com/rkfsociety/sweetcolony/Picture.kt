@@ -7,16 +7,16 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Процедурная генерация картины уровня: пиксель-арт с узнаваемым мотивом.
- * Детерминировано по номеру уровня — перезапуск не меняет картину.
+ * Процедурная генерация картины уровня: пиксель-арт с узнаваемым мотивом
+ * на мелкой сетке. Детерминировано по номеру уровня.
  *
  * Каждая клетка: -1 (пусто) или индекс цвета из levelPalette.
  * Мотив рисуется в нормализованных координатах (nx, ny от -1 до 1);
  * контур = заполненная клетка, у которой есть пустой сосед.
  */
 object Pictures {
-    const val W = 14
-    const val H = 18
+    const val W = 22
+    const val H = 28
 
     /** 0 — пусто, 1 — тело мотива, 2 — акцент. */
     private typealias ShapeFn = (Double, Double) -> Int
@@ -30,7 +30,7 @@ object Pictures {
         val cOut = colors[0]; val cFill = colors[1]; val cAcc = colors[2]
 
         val shape = motifs[rnd.nextInt(motifs.size)]
-        val s = 6.0 // масштаб: мотив ~12x12 клеток по центру
+        val s = 7.0 // масштаб: мотив ~14x14 клеток по центру, поля пустые (пути муравьёв)
         val cx = (W - 1) / 2.0
         val cy = (H - 1) / 2.0
 
@@ -75,7 +75,6 @@ object Pictures {
     }
 
     private fun star(nx: Double, ny: Double): Int {
-        // лучевой тест even-odd
         var inside = false
         var j = starPts.size - 1
         for (i in starPts.indices) {
