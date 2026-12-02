@@ -13,8 +13,8 @@ import kotlin.random.Random
 /** Точка сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор/выход сверху гнёзд. */
 data class P(val x: Int, val y: Int)
 
-/** Гнездо: цвет, запас муравьёв и таймер спавна. */
-class Nest(val colorIndex: Int, val antsTotal: Int) {
+/** Гнездо: цвет, запас муравьёв, таймер спавна и id связки (-1 если одиночное). */
+class Nest(val colorIndex: Int, val antsTotal: Int, var linkId: Int = -1) {
     var antsLeft by mutableStateOf(antsTotal)
     var spawnAcc = 0.0
 }
@@ -89,19 +89,133 @@ class Game(
         for (idx in nests.indices) {
             columns[idx % COLS].addLast(nests[idx])
         }
+        setupLinks(rnd)
+    }
+
+    /**
+     * Создаёт случайные связки гнёзд (со 2-го уровня), гарантируя отсутствие дедлоков.
+     * Связанные гнёзда могут быть любых цветов и лежать в разных местах буфера.
+     */
+    private fun setupLinks(rnd: Random) {
+        if (levelNumber < 2) return
+        val targetLinks = (1 + (levelNumber - 2) / 2).coerceAtMost(5)
+        var nextLinkId = 0
+        var attempts = 0
+        while (nextLinkId < targetLinks && attempts < 60) {
+            attempts++
+            val free = mutableListOf<Pair<Int, Int>>()
+            for (c in 0 until COLS) {
+                val limit = min(columns[c].size, VISIBLE + 2)
+                for (r in 0 until limit) {
+                    if (columns[c][r].linkId < 0) free.add(c to r)
+                }
+            }
+            val groupSize = if (levelNumber >= 5 && free.size >= 3 && rnd.nextFloat() < 0.35f) 3 else 2
+            if (free.size < groupSize) break
+            free.shuffle(rnd)
+            val chosen = free.take(groupSize)
+            val id = nextLinkId
+            for ((c, r) in chosen) columns[c][r].linkId = id
+            if (isBufferSolvable()) {
+                nextLinkId++
+            } else {
+                for ((c, r) in chosen) columns[c][r].linkId = -1
+            }
+        }
+    }
+
+    /** Проверяет, можно ли полностью разобрать текущий буфер без взаимной блокировки связок. */
+    private fun isBufferSolvable(): Boolean {
+        val sim = List(COLS) { c -> columns[c].map { it.linkId }.toMutableList() }
+        while (sim.any { it.isNotEmpty() }) {
+            var progressed = false
+            // 1. Одиночное гнездо в первом ряду
+            for (c in 0 until COLS) {
+                if (sim[c].isNotEmpty() && sim[c][0] < 0) {
+                    sim[c].removeAt(0)
+                    progressed = true
+                    break
+                }
+            }
+            if (progressed) continue
+            // 2. Связка: вся в первом ряду (row == 0) или подряд сверху в одной колонке
+            val linkPositions = HashMap<Int, MutableList<Pair<Int, Int>>>()
+            for (c in 0 until COLS) {
+                for (r in sim[c].indices) {
+                    val id = sim[c][r]
+                    if (id >= 0) linkPositions.getOrPut(id) { mutableListOf() }.add(c to r)
+                }
+            }
+            for ((_, pos) in linkPositions) {
+                val allTopRow = pos.all { it.second == 0 }
+                val sameCol = pos.all { it.first == pos[0].first }
+                val contiguousFromTop = sameCol && pos.map { it.second }.sorted() == pos.indices.toList()
+                if (allTopRow || contiguousFromTop) {
+                    for ((c, r) in pos.sortedWith(compareByDescending<Pair<Int, Int>> { it.first }.thenByDescending { it.second })) {
+                        sim[c].removeAt(r)
+                    }
+                    progressed = true
+                    break
+                }
+            }
+            if (!progressed) return false
+        }
+        return true
+    }
+
+    /** Можно ли сейчас поставить гнездо (или всю его связку) из буфера на панель. */
+    fun canPlaceNest(columnIndex: Int, rowIndex: Int): Boolean {
+        if (won || lost) return false
+        val col = columns.getOrNull(columnIndex) ?: return false
+        val nest = col.getOrNull(rowIndex) ?: return false
+        val freeSlots = panel.count { it == null }
+        if (nest.linkId < 0) {
+            return rowIndex == 0 && freeSlots >= 1
+        }
+        val positions = findLinkPositions(nest.linkId)
+        if (positions.isEmpty() || freeSlots < positions.size) return false
+        val allTopRow = positions.all { it.second == 0 }
+        val sameCol = positions.all { it.first == columnIndex }
+        val contiguousFromTop = sameCol && positions.map { it.second }.sorted() == positions.indices.toList()
+        return allTopRow || contiguousFromTop
+    }
+
+    private fun findLinkPositions(linkId: Int): List<Pair<Int, Int>> {
+        val out = mutableListOf<Pair<Int, Int>>()
+        for (c in 0 until COLS) {
+            for (r in columns[c].indices) {
+                if (columns[c][r].linkId == linkId) out.add(c to r)
+            }
+        }
+        return out
+    }
+
+    /** Поставить гнездо (или всю его связку) из буфера на свободные ячейки панели. */
+    fun placeNest(columnIndex: Int, rowIndex: Int = 0): Boolean {
+        if (!canPlaceNest(columnIndex, rowIndex)) return false
+        val nest = columns[columnIndex][rowIndex]
+        if (nest.linkId < 0) {
+            val slot = panel.indexOfFirst { it == null }
+            panel[slot] = columns[columnIndex].removeAt(rowIndex)
+            Log.d(TAG, "placeNest(col=$columnIndex, row=$rowIndex) -> panel slot $slot")
+            return true
+        }
+        val positions = findLinkPositions(nest.linkId)
+            .sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
+        val placed = positions.map { (c, r) -> columns[c][r] }
+        for ((c, r) in positions.sortedWith(compareByDescending<Pair<Int, Int>> { it.first }.thenByDescending { it.second })) {
+            columns[c].removeAt(r)
+        }
+        for (n in placed) {
+            val slot = panel.indexOfFirst { it == null }
+            panel[slot] = n
+        }
+        Log.d(TAG, "placeLinkedNests(link=${nest.linkId}, count=${placed.size})")
+        return true
     }
 
     /** Поставить верхнее гнездо колонки на первую свободную ячейку панели. */
-    fun placeTopNest(columnIndex: Int): Boolean {
-        if (won || lost) return false
-        val col = columns.getOrNull(columnIndex) ?: return false
-        if (col.isEmpty()) return false
-        val slot = panel.indexOfFirst { it == null }
-        if (slot < 0) return false
-        panel[slot] = col.removeFirst()
-        Log.d(TAG, "placeTopNest(col=$columnIndex) -> panel slot $slot")
-        return true
-    }
+    fun placeTopNest(columnIndex: Int): Boolean = placeNest(columnIndex, 0)
 
     /** Шаг симуляции; dt — секунды с прошлого кадра. */
     fun tick(dt: Double) {
@@ -146,10 +260,12 @@ class Game(
         val anyNestCanSpawn = panel.any { nest ->
             nest != null && nest.antsLeft > 0 && reachableByColor[nest.colorIndex] > 0
         }
-        val panelFull = panel.all { it != null }
+        val anyCanPlace = (0 until COLS).any { c ->
+            (0 until min(columns[c].size, VISIBLE)).any { r -> canPlaceNest(c, r) }
+        }
         val everythingSpent = panel.all { it == null } && columns.all { it.isEmpty() }
         if (sugarLeft > 0 &&
-            ((panelFull && !anyWorking && !anyNestCanSpawn) || (everythingSpent && ants.isEmpty()))
+            ((!anyCanPlace && !anyWorking && !anyNestCanSpawn) || (everythingSpent && ants.isEmpty()))
         ) {
             lost = true
         }

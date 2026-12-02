@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -457,76 +458,148 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
     }
 }
 
-/** Буфер (поле 4×4 внизу экрана): гнёзда приходят снизу; тапать можно только верхнее. */
+private val linkColors = listOf(
+    Color(0xFF26C6DA), // бирюзовый
+    Color(0xFFFF7043), // коралловый
+    Color(0xFF66BB6A), // мятный
+    Color(0xFFAB47BC), // лавандовый
+    Color(0xFF42A5F5), // голубой
+)
+
+/** Буфер (поле 4×4 внизу экрана): гнёзда приходят снизу; связанные гнёзда ставятся вместе. */
 @Composable
 private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
+    val slotW = 40.dp
+    val hGap = 12.dp
+    val vGap = 6.dp
+    val topSize = 40.dp
+    val subSize = 34.dp
+
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
                 .background(SweetPalette.dockBg)
                 .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(20.dp))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            repeat(Game.COLS) { col ->
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    repeat(Game.VISIBLE) { row ->
-                        val nest = game.columns[col].getOrNull(row)
-                        val isTop = row == 0 && nest != null
-                        val orbSize = if (row == 0) 40.dp else 34.dp
-                        val base = if (nest != null) levelPalette[nest.colorIndex] else null
-                        Box(
-                            modifier = Modifier
-                                .size(orbSize)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        base != null && isTop -> Brush.radialGradient(
-                                            colors = listOf(base.lighten(0.30f), base, base.darken(0.25f)),
-                                            center = Offset(30f, 24f),
-                                            radius = 90f,
+            // Соединительные линии между видимыми гнёздами одной связки
+            Canvas(
+                modifier = Modifier
+                    .width(slotW * Game.COLS + hGap * (Game.COLS - 1))
+                    .height(topSize + subSize * (Game.VISIBLE - 1) + vGap * (Game.VISIBLE - 1))
+            ) {
+                val sw = slotW.toPx()
+                val hg = hGap.toPx()
+                val vg = vGap.toPx()
+                val ts = topSize.toPx()
+                val ss = subSize.toPx()
+
+                fun centerOf(c: Int, r: Int): Offset {
+                    val cx = c * (sw + hg) + sw / 2f
+                    val cy = if (r == 0) ts / 2f else ts + vg + (r - 1) * (ss + vg) + ss / 2f
+                    return Offset(cx, cy)
+                }
+
+                val groups = HashMap<Int, MutableList<Offset>>()
+                for (c in 0 until Game.COLS) {
+                    for (r in 0 until Game.VISIBLE) {
+                        val nest = game.columns[c].getOrNull(r) ?: continue
+                        if (nest.linkId >= 0) {
+                            groups.getOrPut(nest.linkId) { mutableListOf() }.add(centerOf(c, r))
+                        }
+                    }
+                }
+                for ((linkId, pts) in groups) {
+                    if (pts.size < 2) continue
+                    val lc = linkColors[linkId % linkColors.size]
+                    for (i in 0 until pts.size - 1) {
+                        drawLine(
+                            color = lc.copy(alpha = 0.85f),
+                            start = pts[i],
+                            end = pts[i + 1],
+                            strokeWidth = 5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(hGap)) {
+                repeat(Game.COLS) { col ->
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(vGap),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        repeat(Game.VISIBLE) { row ->
+                            val nest = game.columns[col].getOrNull(row)
+                            val isTop = row == 0 && nest != null
+                            val isLinked = nest != null && nest.linkId >= 0
+                            val canPlace = nest != null && game.canPlaceNest(col, row)
+                            val orbSize = if (row == 0) topSize else subSize
+                            val base = if (nest != null) levelPalette[nest.colorIndex] else null
+                            val linkColor = if (isLinked && nest != null) linkColors[nest.linkId % linkColors.size] else null
+                            Box(
+                                modifier = Modifier
+                                    .width(slotW)
+                                    .height(orbSize),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(orbSize)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                base != null && canPlace -> Brush.radialGradient(
+                                                    colors = listOf(base.lighten(0.30f), base, base.darken(0.25f)),
+                                                    center = Offset(30f, 24f),
+                                                    radius = 90f,
+                                                )
+                                                base != null && isTop -> Brush.verticalGradient(
+                                                    listOf(base.copy(alpha = 0.72f), base.darken(0.2f).copy(alpha = 0.65f))
+                                                )
+                                                base != null -> Brush.verticalGradient(
+                                                    listOf(base.copy(alpha = 0.45f), base.darken(0.2f).copy(alpha = 0.38f))
+                                                )
+                                                else -> Brush.verticalGradient(
+                                                    listOf(SweetPalette.slotBg.copy(alpha = 0.65f), SweetPalette.slotBg.copy(alpha = 0.4f))
+                                                )
+                                            }
                                         )
-                                        base != null -> Brush.verticalGradient(
-                                            listOf(base.copy(alpha = 0.42f), base.darken(0.2f).copy(alpha = 0.35f))
+                                        .then(
+                                            when {
+                                                canPlace -> Modifier.border(2.5.dp, SweetPalette.honey, CircleShape)
+                                                linkColor != null -> Modifier.border(2.dp, linkColor, CircleShape)
+                                                else -> Modifier.border(
+                                                    1.dp,
+                                                    SweetPalette.boardBorder.copy(alpha = 0.4f),
+                                                    CircleShape,
+                                                )
+                                            }
                                         )
-                                        else -> Brush.verticalGradient(
-                                            listOf(SweetPalette.slotBg.copy(alpha = 0.65f), SweetPalette.slotBg.copy(alpha = 0.4f))
+                                        .then(
+                                            if (canPlace) Modifier.clickable {
+                                                Log.d(Game.TAG, "tap on arrivals col=$col row=$row")
+                                                val ok = game.placeNest(col, row)
+                                                if (ok) onPlaced()
+                                            } else Modifier
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (nest != null && base != null) {
+                                        Text(
+                                            text = nest.antsLeft.toString(),
+                                            fontSize = if (row == 0) 13.sp else 11.sp,
+                                            fontWeight = if (canPlace) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (canPlace || isTop) contrastTextColor(base)
+                                            else contrastTextColor(base).copy(alpha = 0.78f),
                                         )
                                     }
-                                )
-                                .then(
-                                    if (isTop) Modifier.border(2.5.dp, SweetPalette.honey, CircleShape)
-                                    else Modifier.border(
-                                        1.dp,
-                                        SweetPalette.boardBorder.copy(alpha = 0.4f),
-                                        CircleShape,
-                                    )
-                                )
-                                .then(
-                                    if (isTop) Modifier.clickable {
-                                        Log.d(Game.TAG, "tap on arrivals col=$col")
-                                        val ok = game.placeTopNest(col)
-                                        if (ok) onPlaced()
-                                        Log.d(Game.TAG, "placeTopNest -> $ok")
-                                    } else Modifier
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (nest != null && base != null) {
-                                Text(
-                                    text = nest.antsLeft.toString(),
-                                    fontSize = if (isTop) 13.sp else 11.sp,
-                                    fontWeight = if (isTop) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (isTop) contrastTextColor(base)
-                                    else contrastTextColor(base).copy(alpha = 0.78f),
-                                )
+                                }
                             }
                         }
                     }
