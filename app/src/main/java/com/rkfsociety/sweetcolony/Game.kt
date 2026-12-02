@@ -227,7 +227,7 @@ class Game(
                 ant.stuckVersion = gridVersion
                 return
             }
-            ant.path = bfs(ant.cell, targets) ?: run {
+            ant.path = bfs(ant.cell, targets, preferBottomLeft = true) ?: run {
                 ant.stuck = true
                 ant.stuckVersion = gridVersion
                 return
@@ -289,8 +289,12 @@ class Game(
         return out
     }
 
-    /** BFS: кратчайший путь от start к ближайшей из targets (сахар — только как финал). */
-    private fun bfs(start: P, targets: Set<P>): List<P>? {
+    /**
+     * BFS: кратчайший путь от start к цели.
+     * Если preferBottomLeft = true — среди всех достижимых целей выбирается
+     * самая нижняя (max y), а при равенстве — самая левая (min x).
+     */
+    private fun bfs(start: P, targets: Set<P>, preferBottomLeft: Boolean = false): List<P>? {
         if (start in targets) return emptyList()
         val total = W * (PANEL_Y + 1)
         val startIdx = start.y * W + start.x
@@ -304,6 +308,10 @@ class Game(
         var head = 0
         var tail = 0
         q[tail++] = startIdx
+
+        var bestIdx = -1
+        var bestX = Int.MAX_VALUE
+        var bestY = Int.MIN_VALUE
 
         val dx = intArrayOf(1, -1, 0, 0)
         val dy = intArrayOf(0, 0, 1, -1)
@@ -322,19 +330,30 @@ class Game(
                 visited[nIdx] = true
                 prev[nIdx] = cur
                 if (targetHit) {
-                    val path = ArrayList<P>()
-                    var c = nIdx
-                    while (c != startIdx) {
-                        path.add(P(c % W, c / W))
-                        c = prev[c]
+                    if (!preferBottomLeft) {
+                        bestIdx = nIdx
+                        head = tail
+                        break
                     }
-                    path.reverse()
-                    return path
+                    if (ny > bestY || (ny == bestY && nx < bestX)) {
+                        bestIdx = nIdx
+                        bestX = nx
+                        bestY = ny
+                    }
+                    continue
                 }
                 q[tail++] = nIdx
             }
         }
-        return null
+        if (bestIdx < 0) return null
+        val path = ArrayList<P>()
+        var c = bestIdx
+        while (c != startIdx) {
+            path.add(P(c % W, c / W))
+            c = prev[c]
+        }
+        path.reverse()
+        return path
     }
 
     private fun walkable(x: Int, y: Int): Boolean = when {
