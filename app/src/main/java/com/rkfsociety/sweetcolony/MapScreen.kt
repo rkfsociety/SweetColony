@@ -39,16 +39,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Бесконечная карта уровней: путь из узлов с мини-превью сахарной картины.
- * Базово доступен только первый уровень; следующий открывается
- * после прохождения предыдущего (прогресс в SharedPreferences).
+ * Бесконечная карта уровней: отображаются только пройденные уровни и последний
+ * открытый (непройденный) в самом верху списка.
  */
 @Composable
 fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
-    val completedCount = (unlocked - 1).coerceAtLeast(0)
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (unlocked - 2).coerceAtLeast(0),
-    )
+    val visibleCount = unlocked.coerceAtLeast(1)
+    val completedCount = (visibleCount - 1).coerceAtLeast(0)
+    val listState = rememberLazyListState()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -104,28 +102,26 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            items(count = Int.MAX_VALUE, key = { it }) { index ->
-                val level = index + 1
+            items(count = visibleCount, key = { visibleCount - it }) { index ->
+                val level = visibleCount - index
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     LevelNode(
                         level = level,
-                        unlockedMax = unlocked,
+                        unlockedMax = visibleCount,
                         onClick = { onLevelSelected(level) },
                     )
-                    val lit = level < unlocked
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(22.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                if (lit) SweetPalette.honey.copy(alpha = 0.7f)
-                                else SweetPalette.boardBorder.copy(alpha = 0.5f)
-                            ),
-                    )
+                    if (level > 1) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(22.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(SweetPalette.honey.copy(alpha = 0.7f)),
+                        )
+                    }
                 }
             }
         }
