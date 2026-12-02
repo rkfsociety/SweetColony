@@ -10,7 +10,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Точка сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор, H+2 — ряд панели. */
+/** Точка сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор/выход сверху гнёзд. */
 data class P(val x: Int, val y: Int)
 
 /** Гнездо: цвет, запас муравьёв и таймер спавна. */
@@ -288,7 +288,7 @@ class Game(val levelNumber: Int) {
         const val PIT_X0 = (W - PIT_W) / 2
         const val PIT_X1 = PIT_X0 + PIT_W - 1
         const val CORRIDOR_Y = H + 1
-        const val PANEL_Y = H + 2
+        const val PANEL_Y = CORRIDOR_Y
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
