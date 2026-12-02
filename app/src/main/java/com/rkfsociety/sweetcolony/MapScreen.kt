@@ -3,7 +3,6 @@ package com.rkfsociety.sweetcolony
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,13 +35,13 @@ import kotlin.random.Random
 
 /**
  * Карта уровней: путь из узлов, соединённых линией.
- * M0-каркас: все уровни открыты для проверки; прогресс и генерация пути
- * по seed'у появятся в M2 (см. docs/gdd.md, milestones).
+ * Базово доступен только первый уровень; следующий открывается
+ * после прохождения предыдущего (прогресс в SharedPreferences).
  */
 private const val LEVEL_COUNT = 20
 
 @Composable
-fun MapScreen(onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
+fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -67,7 +66,11 @@ fun MapScreen(onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
         ) {
             repeat(LEVEL_COUNT) { i ->
                 val level = i + 1
-                LevelNode(level = level, onClick = { onLevelSelected(level) })
+                LevelNode(
+                    level = level,
+                    unlockedMax = unlocked,
+                    onClick = { onLevelSelected(level) },
+                )
                 if (i < LEVEL_COUNT - 1) {
                     Box(
                         modifier = Modifier
@@ -82,15 +85,18 @@ fun MapScreen(onBack: () -> Unit, onLevelSelected: (Int) -> Unit) {
 }
 
 @Composable
-private fun LevelNode(level: Int, onClick: () -> Unit) {
-    // Цвет превью-«картинки» узла детерминирован номером уровня (заготовка под seed).
-    val color = levelPalette[Random(level).nextInt(levelPalette.size)]
+private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
+    // Цвет превью-«картинки» узла детерминирован номером уровня (тот же seed, что у картины)
+    val color = levelPalette[Random(level * 1_000_003L).nextInt(levelPalette.size)]
+    val unlocked = level <= unlockedMax
+    val completed = level < unlockedMax
+    val isCurrent = level == unlockedMax
     Row(
         modifier = Modifier
             .padding(8.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
+            .then(if (unlocked) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -98,18 +104,32 @@ private fun LevelNode(level: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(color)
-                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                .background(if (unlocked) color else Color(0xFF4E4E4E))
+                .border(
+                    2.dp,
+                    if (isCurrent) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = level.toString(),
+                text = if (unlocked) level.toString() else "🔒",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
             )
         }
         Spacer(Modifier.width(16.dp))
-        Text("Уровень $level", fontSize = 16.sp)
+        Text(
+            text = when {
+                completed -> "Уровень $level — пройден ✓"
+                unlocked -> "Уровень $level"
+                else -> "Уровень $level — закрыт"
+            },
+            fontSize = 16.sp,
+            color = if (unlocked) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
