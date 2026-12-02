@@ -179,6 +179,37 @@ class Game(
         return allTopRow || contiguousFromTop
     }
 
+    /** Есть ли у связки гнёзда, которые ещё не видны в буфере (row >= VISIBLE). */
+    fun hasHiddenLinkPartner(linkId: Int): Boolean {
+        if (linkId < 0) return false
+        for (c in 0 until COLS) {
+            for (r in VISIBLE until columns[c].size) {
+                if (columns[c][r].linkId == linkId) return true
+            }
+        }
+        return false
+    }
+
+    /** Причина, по которой верхнее гнездо сейчас нельзя поставить, или null если можно. */
+    fun blockReason(columnIndex: Int, rowIndex: Int): String? {
+        val nest = columns.getOrNull(columnIndex)?.getOrNull(rowIndex) ?: return null
+        val freeSlots = panel.count { it == null }
+        if (nest.linkId < 0) {
+            return if (freeSlots < 1) "На панели нет свободных ячеек" else null
+        }
+        val positions = findLinkPositions(nest.linkId)
+        val allTopRow = positions.all { it.second == 0 }
+        val sameCol = positions.all { it.first == columnIndex }
+        val contiguousFromTop = sameCol && positions.map { it.second }.sorted() == positions.indices.toList()
+        if (!allTopRow && !contiguousFromTop) {
+            return "Связка из ${positions.size} гнёзд: выведите остальные в верхний ряд"
+        }
+        if (freeSlots < positions.size) {
+            return "Нужно ${positions.size} свободных ячеек на панели"
+        }
+        return null
+    }
+
     private fun findLinkPositions(linkId: Int): List<Pair<Int, Int>> {
         val out = mutableListOf<Pair<Int, Int>>()
         for (c in 0 until COLS) {

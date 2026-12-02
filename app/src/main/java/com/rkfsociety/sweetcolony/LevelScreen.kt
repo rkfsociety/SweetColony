@@ -43,10 +43,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
 @Composable
@@ -473,11 +477,37 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
     val vGap = 6.dp
     val topSize = 40.dp
     val subSize = 34.dp
+    var hintMessage by remember(game) { mutableStateOf<String?>(null) }
 
-    Box(
+    LaunchedEffect(hintMessage) {
+        if (hintMessage != null) {
+            delay(2500L)
+            hintMessage = null
+        }
+    }
+
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (hintMessage != null) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF3E2414))
+                    .border(1.dp, SweetPalette.honey.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = hintMessage ?: "",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = SweetPalette.honey,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
@@ -485,7 +515,7 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                 .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(20.dp))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
-            // Соединительные линии между видимыми гнёздами одной связки
+            // Соединительные линии между видимыми гнёздами одной связки (и вниз, если партнёр ещё скрыт)
             Canvas(
                 modifier = Modifier
                     .width(slotW * Game.COLS + hGap * (Game.COLS - 1))
@@ -512,8 +542,8 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                         }
                     }
                 }
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
                 for ((linkId, pts) in groups) {
-                    if (pts.size < 2) continue
                     val lc = linkColors[linkId % linkColors.size]
                     for (i in 0 until pts.size - 1) {
                         drawLine(
@@ -522,6 +552,18 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                             end = pts[i + 1],
                             strokeWidth = 5.dp.toPx(),
                             cap = StrokeCap.Round,
+                        )
+                    }
+                    // Если у связки есть гнёзда, ещё не вошедшие в видимую область 4×4, тянем пунктир вниз
+                    if (game.hasHiddenLinkPartner(linkId)) {
+                        val lowest = pts.maxByOrNull { it.y } ?: continue
+                        drawLine(
+                            color = lc.copy(alpha = 0.85f),
+                            start = lowest,
+                            end = Offset(lowest.x, size.height + 6.dp.toPx()),
+                            strokeWidth = 3.5.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = dashEffect,
                         )
                     }
                 }
@@ -572,7 +614,7 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                                         .then(
                                             when {
                                                 canPlace -> Modifier.border(2.5.dp, SweetPalette.honey, CircleShape)
-                                                linkColor != null -> Modifier.border(2.dp, linkColor, CircleShape)
+                                                linkColor != null -> Modifier.border(2.5.dp, linkColor, CircleShape)
                                                 else -> Modifier.border(
                                                     1.dp,
                                                     SweetPalette.boardBorder.copy(alpha = 0.4f),
@@ -581,10 +623,15 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                                             }
                                         )
                                         .then(
-                                            if (canPlace) Modifier.clickable {
-                                                Log.d(Game.TAG, "tap on arrivals col=$col row=$row")
-                                                val ok = game.placeNest(col, row)
-                                                if (ok) onPlaced()
+                                            if (canPlace || isTop) Modifier.clickable {
+                                                if (canPlace) {
+                                                    hintMessage = null
+                                                    Log.d(Game.TAG, "tap on arrivals col=$col row=$row")
+                                                    val ok = game.placeNest(col, row)
+                                                    if (ok) onPlaced()
+                                                } else {
+                                                    hintMessage = game.blockReason(col, row)
+                                                }
                                             } else Modifier
                                         ),
                                     contentAlignment = Alignment.Center,
@@ -596,6 +643,30 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                                             fontWeight = if (canPlace) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             color = if (canPlace || isTop) contrastTextColor(base)
                                             else contrastTextColor(base).copy(alpha = 0.78f),
+                                        )
+                                    }
+                                }
+                                // Значок звена на любом связанном гнезде (даже если партнёр скрыт)
+                                if (linkColor != null) {
+                                    Canvas(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(14.dp)
+                                    ) {
+                                        drawCircle(color = SweetPalette.dockBg, radius = size.minDimension / 2f)
+                                        drawCircle(color = linkColor, radius = size.minDimension / 2f - 1.5f)
+                                        val r = size.minDimension * 0.22f
+                                        drawCircle(
+                                            color = Color.White,
+                                            radius = r,
+                                            center = Offset(center.x - r * 0.55f, center.y),
+                                            style = Stroke(width = 1.4.dp.toPx()),
+                                        )
+                                        drawCircle(
+                                            color = Color.White,
+                                            radius = r,
+                                            center = Offset(center.x + r * 0.55f, center.y),
+                                            style = Stroke(width = 1.4.dp.toPx()),
                                         )
                                     }
                                 }
