@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- фон: тёплый коричневый -->
+    <path android:fillColor="#26150E" android:pathData="M0,0h48v48h-48z" />
+    <!-- сахарный пиксель -->
+    <path android:fillColor="#FFB300" android:pathData="M14,14h20v20h-20z" />
+    <!-- муравей: тельце -->
+    <path android:fillColor="#33200F" android:pathData="M24,20a3,3 0 1,0 0.1,0z" />
+    <path android:fillColor="#33200F" android:pathData="M24,25a2,2 0 1,0 0.1,0z" />
+</vector>
