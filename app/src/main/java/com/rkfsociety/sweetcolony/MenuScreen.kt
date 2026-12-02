@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun MenuScreen(onPlay: () -> Unit) {
+fun MenuScreen(onPlay: () -> Unit, onSettings: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -96,7 +96,7 @@ fun MenuScreen(onPlay: () -> Unit) {
             }
             Spacer(Modifier.height(14.dp))
             OutlinedButton(
-                onClick = { /* настройки — позже */ },
+                onClick = onSettings,
                 modifier = Modifier
                     .widthIn(min = 240.dp)
                     .height(54.dp),

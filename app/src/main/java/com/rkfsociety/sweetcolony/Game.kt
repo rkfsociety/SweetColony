@@ -44,7 +44,11 @@ class Ant(colorIndex: Int, x: Float, y: Float) {
  * своего цвета, сквозь сахар не проходит; победа — сахар кончился;
  * поражение — панель занята, а собирать нечего.
  */
-class Game(val levelNumber: Int) {
+class Game(
+    val levelNumber: Int,
+    private val onSugarPickup: () -> Unit = {},
+    private val onPitDrop: () -> Unit = {},
+) {
     val grid: Array<IntArray> = Pictures.generate(levelNumber)
     val panel = mutableStateListOf<Nest?>(*Array<Nest?>(PANEL) { null })
     val columns = List(COLS) { mutableStateListOf<Nest>() }
@@ -200,9 +204,11 @@ class Game(val levelNumber: Int) {
             gridVersion++
             ant.carrying = true
             ant.path = emptyList()
+            onSugarPickup()
         }
         if (ant.carrying && cell.y == 0) {
             ant.done = true // упал в яму
+            onPitDrop()
         }
     }
 

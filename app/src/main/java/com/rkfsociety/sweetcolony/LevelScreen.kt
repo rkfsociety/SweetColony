@@ -51,12 +51,19 @@ import kotlin.math.hypot
 @Composable
 fun LevelScreen(
     levelNumber: Int,
+    sound: SoundEngine,
     onWin: (Int) -> Unit,
     onNext: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     var attempt by remember(levelNumber) { mutableIntStateOf(0) }
-    val game = remember(levelNumber, attempt) { Game(levelNumber) }
+    val game = remember(levelNumber, attempt) {
+        Game(
+            levelNumber = levelNumber,
+            onSugarPickup = { sound.playSugarPickup() },
+            onPitDrop = { sound.playPitDrop() },
+        )
+    }
     val totalSugar = remember(game) { game.sugarLeft.coerceAtLeast(1) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
     var fastForward by remember { mutableStateOf(false) }
@@ -73,8 +80,15 @@ fun LevelScreen(
     }
     LaunchedEffect(game.won, game.lost) {
         when {
-            game.won -> { onWin(levelNumber); dialogShown = 1 }
-            game.lost -> dialogShown = 2
+            game.won -> {
+                sound.playWin()
+                onWin(levelNumber)
+                dialogShown = 1
+            }
+            game.lost -> {
+                sound.playLose()
+                dialogShown = 2
+            }
         }
     }
 
@@ -157,7 +171,10 @@ fun LevelScreen(
                         color = if (fastForward) SweetPalette.honey.lighten(0.25f) else SweetPalette.boardBorder,
                         shape = RoundedCornerShape(14.dp),
                     )
-                    .clickable { fastForward = !fastForward }
+                    .clickable {
+                        sound.playTap()
+                        fastForward = !fastForward
+                    }
                     .padding(horizontal = 15.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -182,7 +199,7 @@ fun LevelScreen(
 
         // поле гнёзд 4×4 внизу экрана
         Spacer(Modifier.height(6.dp))
-        NestArrivals(game)
+        NestArrivals(game = game, onPlaced = { sound.playPlaceNest() })
         Spacer(Modifier.height(10.dp))
     }
 
@@ -441,7 +458,7 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
 
 /** Поле 4×4 внизу экрана: гнёзда приходят снизу; тапать можно только верхнее. */
 @Composable
-private fun NestArrivals(game: Game) {
+private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
@@ -495,6 +512,7 @@ private fun NestArrivals(game: Game) {
                                     if (isTop) Modifier.clickable {
                                         Log.d(Game.TAG, "tap on arrivals col=$col")
                                         val ok = game.placeTopNest(col)
+                                        if (ok) onPlaced()
                                         Log.d(Game.TAG, "placeTopNest -> $ok")
                                     } else Modifier
                                 ),
