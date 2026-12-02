@@ -5,18 +5,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Точка расширенной сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор, H+2 — ряд панели. */
+/** Точка сетки уровня. y=0 — ряд ямы, 1..H — картина, H+1 — коридор, H+2 — ряд панели. */
 data class P(val x: Int, val y: Int)
 
-/** Гнездо: цвет и запас муравьёв. */
+/** Гнездо: цвет, запас муравьёв и таймер спавна. */
 class Nest(val colorIndex: Int, val antsTotal: Int) {
-    var antsLeft: Int = antsTotal
+    var antsLeft by mutableStateOf(antsTotal)
+    var spawnAcc = 0.0
 }
 
-/** Муравей: позиция и статус — Compose-наблюдаемые, движение перерисовывает Canvas. */
-class Ant(colorIndex: Int, x: Int, y: Int) {
+/**
+ * Муравей: непрерывная позиция (в клетках, Float) — двигается плавно,
+ * каждый кадр; путь — список целых клеток.
+ */
+class Ant(colorIndex: Int, x: Float, y: Float) {
     val colorIndex = colorIndex
     var x by mutableStateOf(x)
     var y by mutableStateOf(y)
@@ -24,12 +31,12 @@ class Ant(colorIndex: Int, x: Int, y: Int) {
     var path: List<P> = emptyList()
     var stuck by mutableStateOf(false)
     var done = false
-    val p: P get() = P(x, y)
+    val cell: P get() = P(x.roundToInt(), y.roundToInt())
 }
 
 /**
- * Состояние уровня (M1). Состояние — Compose-наблюдаемое: тапы, движение
- * муравьёв и сбор сахара автоматически перерисовывают UI.
+ * Состояние уровня. Вся анимация — по времени (dt в секундах), тик из
+ * кадрового цикла (~60 Гц): муравьи движутся плавно.
  *
  * Раскладка (docs/gdd.md): яма сверху; картина из сахара; панель 6 ячеек;
  * поле 4×4 с гнёздами снизу (ставить только верхние); муравей несёт 1 сахар
@@ -94,22 +101,27 @@ class Game(val levelNumber: Int) {
         return true
     }
 
-    fun tick() {
+    /** Шаг симуляции; dt — секунды с прошлого кадра. */
+    fun tick(dt: Double) {
         if (won || lost) return
         tickCount++
         refillColumns()
 
-        // спавн муравьёв из гнёзд — по одному
+        // спавн муравьёв из гнёзд — по одному раз в SPAWN_INTERVAL секунд
         for (i in 0 until PANEL) {
             val nest = panel[i] ?: continue
-            if (nest.antsLeft > 0 && (tickCount + i * 3L) % 5L == 0L) {
-                nest.antsLeft--
-                ants.add(Ant(nest.colorIndex, panelX(i), PANEL_Y))
-                if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
+            if (nest.antsLeft > 0) {
+                nest.spawnAcc += dt
+                if (nest.spawnAcc >= SPAWN_INTERVAL) {
+                    nest.spawnAcc -= SPAWN_INTERVAL
+                    nest.antsLeft--
+                    ants.add(Ant(nest.colorIndex, panelX(i).toFloat(), PANEL_Y.toFloat()))
+                    if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
+                }
             }
         }
 
-        for (ant in ants) stepAnt(ant)
+        for (ant in ants) stepAnt(ant, dt)
         ants.removeAll { it.done }
 
         if (sugarLeft == 0) {
@@ -126,32 +138,61 @@ class Game(val levelNumber: Int) {
         }
     }
 
-    private fun stepAnt(ant: Ant) {
-        if (ant.path.isEmpty()) {
-            if (ant.carrying) {
-                val pit = pitXs().mapTo(HashSet()) { P(it, 0) }
-                ant.path = bfs(ant.p, pit) ?: run { ant.stuck = true; return }
-            } else {
-                val targets = sugarCellsOf(ant.colorIndex)
-                if (targets.isEmpty()) { ant.stuck = true; return }
-                ant.path = bfs(ant.p, targets) ?: run { ant.stuck = true; return }
+    private fun stepAnt(ant: Ant, dt: Double) {
+        var dist = (SPEED * dt).toFloat()
+        while (dist > 0) {
+            if (ant.path.isEmpty()) {
+                plan(ant)
+                if (ant.path.isEmpty()) return // стоит (stuck) или только что сдал сахар
             }
-            ant.stuck = false
+            val next = ant.path.first()
+            val dx = next.x - ant.x
+            val dy = next.y - ant.y
+            val d = abs(dx) + abs(dy)
+            if (d <= 1e-6f) {
+                // встали ровно в клетку next: событие клетки
+                ant.path = ant.path.drop(1)
+                onCellReached(ant, next)
+                if (ant.done) return
+                continue
+            }
+            val step = min(dist, d)
+            ant.x += dx / d * step
+            ant.y += dy / d * step
+            dist -= step
+            if (step >= d - 1e-6f) {
+                ant.x = next.x.toFloat()
+                ant.y = next.y.toFloat()
+                ant.path = ant.path.drop(1)
+                onCellReached(ant, next)
+                if (ant.done) return
+            }
         }
-        val next = ant.path.first()
-        ant.path = ant.path.drop(1)
-        ant.x = next.x
-        ant.y = next.y
+    }
 
-        // подбор сахара: шаг в клетку сахара своего цвета
-        if (!ant.carrying && next.y in 1..H && grid[next.y - 1][next.x] == ant.colorIndex) {
-            grid[next.y - 1][next.x] = -1
+    /** Событие входа в клетку: подбор сахара или сдача в яму. */
+    private fun onCellReached(ant: Ant, cell: P) {
+        if (!ant.carrying && cell.y in 1..H && grid[cell.y - 1][cell.x] == ant.colorIndex) {
+            grid[cell.y - 1][cell.x] = -1
             sugarLeft--
             ant.carrying = true
             ant.path = emptyList()
         }
-        // доставка в яму: муравей падает и исчезает
-        if (ant.carrying && next.y == 0) ant.done = true
+        if (ant.carrying && cell.y == 0) {
+            ant.done = true // упал в яму
+        }
+    }
+
+    private fun plan(ant: Ant) {
+        if (ant.carrying) {
+            val pit = pitXs().mapTo(HashSet()) { P(it, 0) }
+            ant.path = bfs(ant.cell, pit) ?: run { ant.stuck = true; return }
+        } else {
+            val targets = sugarCellsOf(ant.colorIndex)
+            if (targets.isEmpty()) { ant.stuck = true; return }
+            ant.path = bfs(ant.cell, targets) ?: run { ant.stuck = true; return }
+        }
+        ant.stuck = false
     }
 
     private fun sugarCellsOf(colorIndex: Int): Set<P> {
@@ -214,6 +255,8 @@ class Game(val levelNumber: Int) {
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
+        const val SPEED = 8.0          // клеток в секунду
+        const val SPAWN_INTERVAL = 0.5 // секунд между выходами муравьёв из гнезда
 
         fun panelX(i: Int) = 3 + i * 3
         fun pitXs(): IntRange = PIT_X0..PIT_X1

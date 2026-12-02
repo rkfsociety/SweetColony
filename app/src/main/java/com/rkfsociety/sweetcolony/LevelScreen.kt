@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,10 +58,14 @@ fun LevelScreen(
     val game = remember(levelNumber, attempt) { Game(levelNumber) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
 
+    // Кадровый цикл: симуляция на vsync (~60 FPS), движение муравьёв плавное
     LaunchedEffect(game) {
+        var last = withFrameNanos { it }
         while (!game.won && !game.lost) {
-            game.tick()
-            delay(100)
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1e9).coerceAtMost(0.1)
+            last = now
+            game.tick(dt)
         }
     }
     LaunchedEffect(game.won, game.lost) {
@@ -89,14 +94,13 @@ fun LevelScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Pit()
-            Spacer(Modifier.height(4.dp))
-            PictureCanvas(game)
-            CorridorCanvas(game)
-            NestPanel(game)
-            Spacer(Modifier.height(8.dp))
-            NestArrivals(game)
+            Field(game)
         }
+
+        // поле гнёзд 4×4 прибито к низу экрана
+        Spacer(Modifier.weight(1f))
+        NestArrivals(game)
+        Spacer(Modifier.height(12.dp))
     }
 
     when (dialogShown) {
@@ -125,88 +129,84 @@ fun LevelScreen(
     }
 }
 
-/** Яма — приёмник сахара над картиной. */
+/**
+ * Игровое поле: яма + картина + коридор + панель гнёзд в одном боксе,
+ * муравьи рисуются поверх отдельным слоем.
+ */
 @Composable
-private fun Pit() {
+private fun Field(game: Game) {
     Box(
         modifier = Modifier
-            .width(((Game.PIT_X1 - Game.PIT_X0 + 1) * CELL).dp)
-            .height(18.dp)
-            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-            .background(Color(0xFF120A05)),
-        contentAlignment = Alignment.Center,
+            .width((Game.W * CELL).dp)
+            .height(((Game.H + 3) * CELL).dp)
     ) {
-        Text("яма", fontSize = 9.sp, color = Color(0xFF8D6E63))
-    }
-}
-
-@Composable
-private fun PictureCanvas(game: Game) {
-    Canvas(Modifier.size((Game.W * CELL).dp, (Game.H * CELL).dp)) {
-        val cs = size.width / Game.W
-        // сахар (считываем sugarLeft, чтобы перерисоваться при сборе)
-        val sugar = game.sugarLeft
-        for (y in 0 until Game.H) for (x in 0 until Game.W) {
-            val c = game.grid[y][x]
-            if (c < 0) continue
-            val base = levelPalette[c]
+        // фон: яма, картина из сахара
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cs = size.width / Game.W
+            // яма (ряд y=0)
             drawRoundRect(
-                color = base,
-                topLeft = Offset(x * cs + 0.5f, y * cs + 0.5f),
-                size = Size(cs - 1, cs - 1),
-                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                color = Color(0xFF120A05),
+                topLeft = Offset(Game.PIT_X0 * cs, 0f),
+                size = Size((Game.PIT_X1 - Game.PIT_X0 + 1) * cs, cs * 1.2f),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
             )
-            // блик «сахарного кубика»
-            drawRect(
-                color = Color.White.copy(alpha = 0.3f),
-                topLeft = Offset(x * cs + 1.5f, y * cs + 1.5f),
-                size = Size(cs * 0.32f, cs * 0.32f),
-            )
-        }
-        // муравьи на картине
-        for (ant in game.ants) {
-            if (ant.y !in 1..Game.H) continue
-            drawCircle(
-                color = levelPalette[ant.colorIndex],
-                radius = cs * 0.3f,
-                center = Offset((ant.x + 0.5f) * cs, (ant.y - 0.5f) * cs),
-            )
-            if (ant.carrying) {
-                drawCircle(
-                    color = Color.White,
-                    radius = cs * 0.13f,
-                    center = Offset((ant.x + 0.5f) * cs, (ant.y - 0.5f) * cs),
+            // сахар
+            val sugar = game.sugarLeft
+            for (y in 0 until Game.H) for (x in 0 until Game.W) {
+                val c = game.grid[y][x]
+                if (c < 0) continue
+                drawRoundRect(
+                    color = levelPalette[c],
+                    topLeft = Offset(x * cs + 0.5f, (y + 1) * cs + 0.5f),
+                    size = Size(cs - 1, cs - 1),
+                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                )
+                drawRect(
+                    color = Color.White.copy(alpha = 0.3f),
+                    topLeft = Offset(x * cs + 1.5f, (y + 1) * cs + 1.5f),
+                    size = Size(cs * 0.32f, cs * 0.32f),
                 )
             }
         }
-    }
-}
-
-/** Полоска коридора между картиной и панелью — муравьи идут по ней. */
-@Composable
-private fun CorridorCanvas(game: Game) {
-    Canvas(Modifier.size((Game.W * CELL).dp, CELL.dp)) {
-        val cs = size.width / Game.W
-        for (ant in game.ants) {
-            if (ant.y != Game.CORRIDOR_Y) continue
-            drawCircle(
-                color = levelPalette[ant.colorIndex],
-                radius = cs * 0.3f,
-                center = Offset((ant.x + 0.5f) * cs, size.height / 2),
-            )
+        // панель гнёзд (ряд y = PANEL_Y)
+        NestPanel(
+            game = game,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+        // муравьи поверх всего
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cs = size.width / Game.W
+            for (ant in game.ants) {
+                if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
+                drawCircle(
+                    color = levelPalette[ant.colorIndex],
+                    radius = cs * 0.32f,
+                    center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
+                )
+                if (ant.carrying) {
+                    drawCircle(
+                        color = Color.White,
+                        radius = cs * 0.14f,
+                        center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
+                    )
+                }
+            }
         }
     }
 }
 
 /** Панель 6 ячеек: поставленные гнёзда, из них выбегают муравьи. */
 @Composable
-private fun NestPanel(game: Game) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(28.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(MaterialTheme.colorScheme.surface)
                     .border(
@@ -227,7 +227,7 @@ private fun NestPanel(game: Game) {
                     ) {
                         Text(
                             text = nest.antsLeft.toString(),
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
                         )
@@ -238,47 +238,52 @@ private fun NestPanel(game: Game) {
     }
 }
 
-/** Поле 4×4: гнёзда приходят снизу; тапать можно только верхнее в колонке. */
+/** Поле 4×4 внизу экрана: гнёзда приходят снизу; тапать можно только верхнее. */
 @Composable
 private fun NestArrivals(game: Game) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        repeat(Game.COLS) { col ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(Game.VISIBLE) { row ->
-                    val nest = game.columns[col].getOrNull(row)
-                    val isTop = row == 0 && nest != null
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (nest != null) levelPalette[nest.colorIndex].copy(
-                                    alpha = if (isTop) 1f else 0.3f
-                                ) else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .then(
-                                if (isTop) Modifier.border(
-                                    2.dp,
-                                    MaterialTheme.colorScheme.primary,
-                                    CircleShape,
-                                ) else Modifier
-                            )
-                            .then(
-                                if (isTop) Modifier.clickable {
-                                    Log.d(Game.TAG, "tap on arrivals col=$col")
-                                    val ok = game.placeTopNest(col)
-                                    Log.d(Game.TAG, "placeTopNest -> $ok")
-                                } else Modifier
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (nest != null) {
-                            Text(
-                                text = nest.antsLeft.toString(),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black,
-                            )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(Game.COLS) { col ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(Game.VISIBLE) { row ->
+                        val nest = game.columns[col].getOrNull(row)
+                        val isTop = row == 0 && nest != null
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (nest != null) levelPalette[nest.colorIndex].copy(
+                                        alpha = if (isTop) 1f else 0.3f
+                                    ) else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .then(
+                                    if (isTop) Modifier.border(
+                                        2.dp,
+                                        MaterialTheme.colorScheme.primary,
+                                        CircleShape,
+                                    ) else Modifier
+                                )
+                                .then(
+                                    if (isTop) Modifier.clickable {
+                                        Log.d(Game.TAG, "tap on arrivals col=$col")
+                                        val ok = game.placeTopNest(col)
+                                        Log.d(Game.TAG, "placeTopNest -> $ok")
+                                    } else Modifier
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (nest != null) {
+                                Text(
+                                    text = nest.antsLeft.toString(),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black,
+                                )
+                            }
                         }
                     }
                 }

@@ -12,6 +12,12 @@ val levelPalette: List<Color> = listOf(
     Color(0xFF1E88E5), // синий
     Color(0xFF8E24AA), // фиолетовый
     Color(0xFFFB8C00), // оранжевый
+    Color(0xFFEC407A), // розовый
+    Color(0xFF00ACC1), // голубой
+    Color(0xFFC0CA33), // салатовый
+    Color(0xFF795548), // коричневый
+    Color(0xFFF5F5F5), // сахарно-белый
+    Color(0xFF3949AB), // тёмно-синий
 )
 
 fun sweetColors(): ColorScheme = darkColorScheme(
