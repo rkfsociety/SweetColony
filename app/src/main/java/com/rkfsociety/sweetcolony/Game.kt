@@ -60,6 +60,8 @@ class Game(val levelNumber: Int) {
     private val queue = ArrayDeque<Nest>()
     private var tickCount = 0L
     private var gridVersion = 0
+    private val reachableByColor = IntArray(levelPalette.size)
+    private var reachableVersion = -1
 
     init {
         setupNests()
@@ -115,16 +117,28 @@ class Game(val levelNumber: Int) {
         tickCount++
         refillColumns()
 
-        // спавн муравьёв из гнёзд — по одному раз в SPAWN_INTERVAL секунд
+        // спавн муравьёв из гнёзд — только если есть достижимый сахар их цвета
+        refreshReachable()
+        val seekingByColor = IntArray(levelPalette.size)
+        for (ant in ants) {
+            if (!ant.carrying) seekingByColor[ant.colorIndex]++
+        }
         for (i in 0 until PANEL) {
             val nest = panel[i] ?: continue
             if (nest.antsLeft > 0) {
-                nest.spawnAcc += dt
-                if (nest.spawnAcc >= SPAWN_INTERVAL) {
-                    nest.spawnAcc -= SPAWN_INTERVAL
-                    nest.antsLeft--
-                    ants.add(Ant(nest.colorIndex, panelX(i).toFloat(), PANEL_Y.toFloat()))
-                    if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
+                val c = nest.colorIndex
+                if (seekingByColor[c] < reachableByColor[c]) {
+                    nest.spawnAcc += dt
+                    if (nest.spawnAcc >= SPAWN_INTERVAL) {
+                        nest.spawnAcc -= SPAWN_INTERVAL
+                        nest.antsLeft--
+                        seekingByColor[c]++
+                        ants.add(Ant(c, panelX(i).toFloat(), PANEL_Y.toFloat()))
+                        if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
+                    }
+                } else {
+                    // Ждём, пока откроется путь к сахару; при открытии выйдет сразу
+                    nest.spawnAcc = min(nest.spawnAcc + dt, SPAWN_INTERVAL)
                 }
             }
         }
@@ -136,11 +150,15 @@ class Game(val levelNumber: Int) {
             won = true
             return
         }
+        refreshReachable()
         val anyWorking = ants.any { !it.stuck }
+        val anyNestCanSpawn = panel.any { nest ->
+            nest != null && nest.antsLeft > 0 && reachableByColor[nest.colorIndex] > 0
+        }
         val panelFull = panel.all { it != null }
         val everythingSpent = panel.all { it == null } && columns.all { it.isEmpty() }
         if (sugarLeft > 0 &&
-            ((panelFull && ants.isNotEmpty() && !anyWorking) || (everythingSpent && ants.isEmpty()))
+            ((panelFull && !anyWorking && !anyNestCanSpawn) || (everythingSpent && ants.isEmpty()))
         ) {
             lost = true
         }
@@ -216,6 +234,50 @@ class Game(val levelNumber: Int) {
         }
         ant.stuck = false
         ant.stuckVersion = -1
+    }
+
+    /**
+     * Подсчёт достижимых из коридора сахарных пикселей каждого цвета.
+     * Пересчитывается только при изменении сетки (gridVersion).
+     */
+    private fun refreshReachable() {
+        if (reachableVersion == gridVersion) return
+        reachableVersion = gridVersion
+        reachableByColor.fill(0)
+        val total = W * (PANEL_Y + 1)
+        val visited = BooleanArray(total)
+        val q = IntArray(total)
+        var head = 0
+        var tail = 0
+        val startIdx = PANEL_Y * W
+        visited[startIdx] = true
+        q[tail++] = startIdx
+
+        val dx = intArrayOf(1, -1, 0, 0)
+        val dy = intArrayOf(0, 0, 1, -1)
+        while (head < tail) {
+            val cur = q[head++]
+            val cx = cur % W
+            val cy = cur / W
+            for (i in 0..3) {
+                val nx = cx + dx[i]
+                val ny = cy + dy[i]
+                if (nx < 0 || nx >= W || ny < 0 || ny > PANEL_Y) continue
+                val nIdx = ny * W + nx
+                if (visited[nIdx]) continue
+                visited[nIdx] = true
+                if (ny in 1..H) {
+                    val color = grid[ny - 1][nx]
+                    if (color >= 0) {
+                        reachableByColor[color]++
+                        continue
+                    }
+                }
+                if (walkable(nx, ny)) {
+                    q[tail++] = nIdx
+                }
+            }
+        }
     }
 
     private fun sugarCellsOf(colorIndex: Int): Set<P> {
