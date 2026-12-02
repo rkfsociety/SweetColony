@@ -46,7 +46,6 @@ class Ant(colorIndex: Int, x: Float, y: Float) {
  */
 class Game(
     val levelNumber: Int,
-    private val onSugarPickup: () -> Unit = {},
     private val onPitDrop: () -> Unit = {},
 ) {
     val grid: Array<IntArray> = Pictures.generate(levelNumber)
@@ -312,7 +311,6 @@ class Game(
             gridVersion++
             ant.carrying = true
             ant.path = emptyList()
-            onSugarPickup()
         }
         if (ant.carrying && cell.y == 0) {
             ant.done = true // упал в яму

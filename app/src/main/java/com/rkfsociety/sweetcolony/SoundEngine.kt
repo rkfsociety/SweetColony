@@ -8,7 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -19,7 +22,15 @@ import kotlin.math.sin
  */
 class SoundEngine(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val executor = Executors.newFixedThreadPool(2)
+    private val musicExecutor = Executors.newSingleThreadExecutor()
+    private val sfxExecutor = ThreadPoolExecutor(
+        2,
+        4,
+        5L,
+        TimeUnit.SECONDS,
+        ArrayBlockingQueue(4),
+        ThreadPoolExecutor.DiscardOldestPolicy(),
+    )
 
     var soundEnabled by mutableStateOf(prefs.getBoolean(KEY_SOUND_ENABLED, true))
         private set
@@ -31,19 +42,15 @@ class SoundEngine(context: Context) {
         private set
 
     private var musicTrack: AudioTrack? = null
+    @Volatile
     private var appActive = false
+    @Volatile
     private var released = false
-    private var lastPickupTimeMs = 0L
     private var lastPitTimeMs = 0L
-    private var pickupPitchStep = 0
 
     private val tapPcm by lazy { synthToneSequence(listOf(Note(660.0, 0.045, 0.35))) }
     private val placePcm by lazy {
         synthToneSequence(listOf(Note(392.0, 0.055, 0.45), Note(523.25, 0.075, 0.45, offsetSec = 0.03)))
-    }
-    private val pickupNotes = listOf(587.33, 659.25, 783.99, 880.0, 987.77)
-    private val pickupPcms by lazy {
-        pickupNotes.map { freq -> synthToneSequence(listOf(Note(freq, 0.075, 0.32))) }
     }
     private val pitPcm by lazy {
         synthToneSequence(listOf(Note(293.66, 0.07, 0.32), Note(220.0, 0.09, 0.25, offsetSec = 0.02)))
@@ -104,18 +111,9 @@ class SoundEngine(context: Context) {
 
     fun playPlaceNest() = playSfx(placePcm)
 
-    fun playSugarPickup() {
-        val now = System.currentTimeMillis()
-        if (now - lastPickupTimeMs < 55L) return
-        lastPickupTimeMs = now
-        val pcm = pickupPcms[pickupPitchStep % pickupPcms.size]
-        pickupPitchStep++
-        playSfx(pcm)
-    }
-
     fun playPitDrop() {
         val now = System.currentTimeMillis()
-        if (now - lastPitTimeMs < 70L) return
+        if (now - lastPitTimeMs < 90L) return
         lastPitTimeMs = now
         playSfx(pitPcm)
     }
@@ -133,7 +131,8 @@ class SoundEngine(context: Context) {
             musicTrack?.release()
         }
         musicTrack = null
-        executor.shutdownNow()
+        musicExecutor.shutdownNow()
+        sfxExecutor.shutdownNow()
     }
 
     private fun effectiveMusicVolume(): Float = musicVolume * 0.45f
@@ -141,7 +140,7 @@ class SoundEngine(context: Context) {
     private fun syncMusicPlayback() {
         if (released) return
         val shouldPlay = appActive && musicEnabled
-        executor.execute {
+        musicExecutor.execute {
             if (released) return@execute
             if (shouldPlay) {
                 ensureMusicTrack()
@@ -185,10 +184,11 @@ class SoundEngine(context: Context) {
     }
 
     private fun playSfx(pcm: ShortArray) {
-        if (released || !soundEnabled || soundVolume <= 0.01f) return
+        if (released || !appActive || !soundEnabled || soundVolume <= 0.01f) return
         val vol = soundVolume
-        executor.execute {
-            if (released) return@execute
+        val queuedAt = System.currentTimeMillis()
+        sfxExecutor.execute {
+            if (released || !appActive || System.currentTimeMillis() - queuedAt > 120L) return@execute
             runCatching {
                 val attrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)

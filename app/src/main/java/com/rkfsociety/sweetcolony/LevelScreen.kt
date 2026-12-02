@@ -61,7 +61,6 @@ fun LevelScreen(
     val game = remember(levelNumber, attempt) {
         Game(
             levelNumber = levelNumber,
-            onSugarPickup = { sound.playSugarPickup() },
             onPitDrop = { sound.playPitDrop() },
         )
     }
