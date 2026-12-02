@@ -61,7 +61,6 @@ class Game(
     var lost by mutableStateOf(false)
         private set
 
-    private val queue = ArrayDeque<Nest>()
     private var tickCount = 0L
     private var gridVersion = 0
     private val reachableByColor = IntArray(levelPalette.size)
@@ -87,13 +86,8 @@ class Game(
             }
         }
         nests.shuffle(rnd)
-        queue.addAll(nests)
-        refillColumns()
-    }
-
-    private fun refillColumns() {
-        for (col in columns) {
-            while (col.size < VISIBLE && queue.isNotEmpty()) col.addLast(queue.removeFirst())
+        for (idx in nests.indices) {
+            columns[idx % COLS].addLast(nests[idx])
         }
     }
 
@@ -105,7 +99,6 @@ class Game(
         val slot = panel.indexOfFirst { it == null }
         if (slot < 0) return false
         panel[slot] = col.removeFirst()
-        refillColumns()
         Log.d(TAG, "placeTopNest(col=$columnIndex) -> panel slot $slot")
         return true
     }
@@ -114,7 +107,6 @@ class Game(
     fun tick(dt: Double) {
         if (won || lost) return
         tickCount++
-        refillColumns()
 
         // спавн муравьёв из гнёзд — только если есть достижимый сахар их цвета
         refreshReachable()
