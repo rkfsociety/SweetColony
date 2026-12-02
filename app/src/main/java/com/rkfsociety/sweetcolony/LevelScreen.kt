@@ -55,10 +55,13 @@ fun LevelScreen(
     var attempt by remember(levelNumber) { mutableIntStateOf(0) }
     val game = remember(levelNumber, attempt) { Game(levelNumber) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
+    // счётчик кадров: каждое изменение заставляет Compose перерисовать поле
+    var frame by remember(game) { mutableIntStateOf(0) }
 
     LaunchedEffect(game) {
         while (!game.won && !game.lost) {
             game.tick()
+            frame++
             delay(120)
         }
     }
@@ -90,11 +93,11 @@ fun LevelScreen(
         ) {
             Pit()
             Spacer(Modifier.height(4.dp))
-            PictureCanvas(game)
-            CorridorCanvas(game)
-            NestPanel(game)
+            PictureCanvas(game, frame)
+            CorridorCanvas(game, frame)
+            NestPanel(game, frame)
             Spacer(Modifier.height(8.dp))
-            NestArrivals(game)
+            NestArrivals(game, frame)
         }
     }
 
@@ -140,7 +143,7 @@ private fun Pit() {
 }
 
 @Composable
-private fun PictureCanvas(game: Game) {
+private fun PictureCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Canvas(Modifier.size((Game.W * CELL).dp, (Game.H * CELL).dp)) {
         val cs = size.width / Game.W
         // сахар
@@ -182,7 +185,7 @@ private fun PictureCanvas(game: Game) {
 
 /** Полоска коридора между картиной и панелью — муравьи идут по ней. */
 @Composable
-private fun CorridorCanvas(game: Game) {
+private fun CorridorCanvas(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Canvas(Modifier.size((Game.W * CELL).dp, CELL.dp)) {
         val cs = size.width / Game.W
         for (ant in game.ants) {
@@ -198,7 +201,7 @@ private fun CorridorCanvas(game: Game) {
 
 /** Панель 6 ячеек: поставленные гнёзда, из них выбегают муравьи. */
 @Composable
-private fun NestPanel(game: Game) {
+private fun NestPanel(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]
@@ -238,7 +241,7 @@ private fun NestPanel(game: Game) {
 
 /** Поле 4×4: гнёзда приходят снизу; тапать можно только верхнее в колонке. */
 @Composable
-private fun NestArrivals(game: Game) {
+private fun NestArrivals(game: Game, @Suppress("UNUSED_PARAMETER") frame: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(Game.COLS) { col ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

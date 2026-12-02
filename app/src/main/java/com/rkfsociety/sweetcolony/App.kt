@@ -1,7 +1,9 @@
 package com.rkfsociety.sweetcolony
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -30,7 +32,9 @@ fun SweetColonyApp() {
 
     MaterialTheme(colorScheme = sweetColors()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when (val s = screen) {
+            // отступ от шторки и системных панелей
+            Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+                when (val s = screen) {
                 is Screen.Menu -> MenuScreen(
                     onPlay = { screen = Screen.Map },
                 )
@@ -51,6 +55,7 @@ fun SweetColonyApp() {
                     onNext = { next -> screen = Screen.Level(next) },
                     onBack = { screen = Screen.Map },
                 )
+                }
             }
         }
     }
