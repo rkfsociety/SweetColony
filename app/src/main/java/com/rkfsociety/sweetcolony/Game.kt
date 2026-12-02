@@ -70,8 +70,8 @@ class Game(val levelNumber: Int) {
         for (row in grid) for (c in row) if (c >= 0) counts[c]++
         sugarLeft = counts.sum()
         val rnd = Random(levelNumber * 31L + 7)
-        val minNest = 4
-        val maxNest = if (sugarLeft > 350) 10 else 8
+        val minNest = 6
+        val maxNest = if (sugarLeft > 700) 16 else 12
         val nests = mutableListOf<Nest>()
         for (color in counts.indices) {
             var n = counts[color]
@@ -132,7 +132,7 @@ class Game(val levelNumber: Int) {
         for (ant in ants) stepAnt(ant, dt)
         ants.removeAll { it.done }
 
-        if (sugarLeft == 0) {
+        if (sugarLeft == 0 && ants.isEmpty()) {
             won = true
             return
         }
@@ -226,52 +226,65 @@ class Game(val levelNumber: Int) {
         return out
     }
 
-    private fun walkable(p: P): Boolean = when {
-        p.x < 0 || p.x >= W || p.y < 0 || p.y > PANEL_Y -> false
-        p.y == 0 -> p.x in pitXs()                  // ряд ямы
-        p.y <= H -> grid[p.y - 1][p.x] == -1        // картина: пустые клетки
-        else -> true                                 // коридор и ряд панели
-    }
-
     /** BFS: кратчайший путь от start к ближайшей из targets (сахар — только как финал). */
     private fun bfs(start: P, targets: Set<P>): List<P>? {
         if (start in targets) return emptyList()
-        val prev = HashMap<P, P>()
-        val visited = HashSet<P>()
-        visited.add(start)
-        val q = ArrayDeque<P>()
-        q.add(start)
-        val dirs = listOf(P(1, 0), P(-1, 0), P(0, 1), P(0, -1))
-        while (q.isNotEmpty()) {
-            val cur = q.removeFirst()
-            for (d in dirs) {
-                val n = P(cur.x + d.x, cur.y + d.y)
-                if (n in visited) continue
-                if (!walkable(n) && n !in targets) continue
-                visited.add(n)
-                prev[n] = cur
-                if (n in targets) {
+        val total = W * (PANEL_Y + 1)
+        val startIdx = start.y * W + start.x
+        val isTarget = BooleanArray(total)
+        for (t in targets) isTarget[t.y * W + t.x] = true
+
+        val prev = IntArray(total) { -1 }
+        val visited = BooleanArray(total)
+        visited[startIdx] = true
+        val q = IntArray(total)
+        var head = 0
+        var tail = 0
+        q[tail++] = startIdx
+
+        val dx = intArrayOf(1, -1, 0, 0)
+        val dy = intArrayOf(0, 0, 1, -1)
+        while (head < tail) {
+            val cur = q[head++]
+            val cx = cur % W
+            val cy = cur / W
+            for (i in 0..3) {
+                val nx = cx + dx[i]
+                val ny = cy + dy[i]
+                if (nx < 0 || nx >= W || ny < 0 || ny > PANEL_Y) continue
+                val nIdx = ny * W + nx
+                if (visited[nIdx]) continue
+                val targetHit = isTarget[nIdx]
+                if (!targetHit && !walkable(nx, ny)) continue
+                visited[nIdx] = true
+                prev[nIdx] = cur
+                if (targetHit) {
                     val path = ArrayList<P>()
-                    path.add(n)
-                    var c = cur
-                    while (c != start) {
-                        path.add(c)
-                        c = prev[c]!!
+                    var c = nIdx
+                    while (c != startIdx) {
+                        path.add(P(c % W, c / W))
+                        c = prev[c]
                     }
                     path.reverse()
                     return path
                 }
-                q.add(n)
+                q[tail++] = nIdx
             }
         }
         return null
+    }
+
+    private fun walkable(x: Int, y: Int): Boolean = when {
+        y == 0 -> x in PIT_X0..PIT_X1        // ряд ямы
+        y <= H -> grid[y - 1][x] == -1       // картина: пустые клетки
+        else -> true                          // коридор и ряд панели
     }
 
     companion object {
         const val TAG = "SweetColony"
         const val W = Pictures.W
         const val H = Pictures.H
-        const val PIT_W = 12
+        const val PIT_W = 16
         const val PIT_X0 = (W - PIT_W) / 2
         const val PIT_X1 = PIT_X0 + PIT_W - 1
         const val CORRIDOR_Y = H + 1
@@ -279,8 +292,8 @@ class Game(val levelNumber: Int) {
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
-        const val SPEED = 11.0          // клеток в секунду
-        const val SPAWN_INTERVAL = 0.45 // секунд между выходами муравьёв из гнезда
+        const val SPEED = 15.0          // клеток в секунду
+        const val SPAWN_INTERVAL = 0.4  // секунд между выходами муравьёв из гнезда
 
         fun panelX(i: Int) = ((i + 0.5) * W / PANEL).toInt().coerceIn(0, W - 1)
         fun pitXs(): IntRange = PIT_X0..PIT_X1

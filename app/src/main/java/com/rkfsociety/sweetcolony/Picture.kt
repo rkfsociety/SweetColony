@@ -15,8 +15,8 @@ import kotlin.random.Random
  * контур = заполненная клетка, у которой есть пустой сосед.
  */
 object Pictures {
-    const val W = 36
-    const val H = 44
+    const val W = 50
+    const val H = 62
 
     /** 0 — пусто, 1 — тело мотива, 2 — акцент. */
     private typealias ShapeFn = (Double, Double) -> Int
@@ -34,10 +34,10 @@ object Pictures {
         val cCore = colors[4]
 
         val shape = motifs[rnd.nextInt(motifs.size)]
-        // Масштаб растёт с номером уровня: от ~11.5 (уровень 1) до ~14.8 (уровень 15+),
+        // Масштаб растёт с номером уровня: от ~16.3 (уровень 1) до ~21.0 (уровень 15+),
         // оставляя минимум 2 клетки коридора по краям для пути муравьёв.
         val progress = ((levelNumber - 1).coerceIn(0, 14)) / 14.0
-        val s = 11.5 + progress * 3.3
+        val s = 16.3 + progress * 4.7
         val cx = (W - 1) / 2.0
         val cy = (H - 1) / 2.0
 
@@ -91,8 +91,8 @@ object Pictures {
             grid[y][x] = when {
                 accent[y][x] -> cAcc
                 d == 1 -> cOut
-                layers >= 3 && d >= 6 -> cCore
-                layers >= 2 && d >= 4 -> cMid
+                layers >= 3 && d >= 10 -> cCore
+                layers >= 2 && d >= 6 -> cMid
                 else -> cFill
             }
         }
