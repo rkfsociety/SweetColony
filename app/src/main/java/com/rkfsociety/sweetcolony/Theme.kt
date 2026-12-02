@@ -2,7 +2,9 @@ package com.rkfsociety.sweetcolony
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** Палитра уровня: цвета сахара/муравьёв делятся между картиной и гнёздами. */
 val levelPalette: List<Color> = listOf(
@@ -20,14 +22,47 @@ val levelPalette: List<Color> = listOf(
     Color(0xFF3949AB), // тёмно-синий
 )
 
+object SweetPalette {
+    val bgTop = Color(0xFF2D1910)
+    val bgBottom = Color(0xFF170B06)
+    val boardBg = Color(0xFF21110A)
+    val boardBorder = Color(0xFF5A3921)
+    val dockBg = Color(0xFF1B0E08)
+    val slotBg = Color(0xFF2E1A10)
+    val slotBorder = Color(0xFF6B462A)
+    val honey = Color(0xFFFFB830)
+    val honeyDark = Color(0xFFE08A00)
+    val cream = Color(0xFFFFF4E3)
+    val cocoaText = Color(0xFF1E1008)
+
+    val screenBrush = Brush.verticalGradient(listOf(bgTop, bgBottom))
+}
+
+fun Color.lighten(amount: Float): Color = Color(
+    red = (red + (1f - red) * amount).coerceIn(0f, 1f),
+    green = (green + (1f - green) * amount).coerceIn(0f, 1f),
+    blue = (blue + (1f - blue) * amount).coerceIn(0f, 1f),
+    alpha = alpha,
+)
+
+fun Color.darken(amount: Float): Color = Color(
+    red = (red * (1f - amount)).coerceIn(0f, 1f),
+    green = (green * (1f - amount)).coerceIn(0f, 1f),
+    blue = (blue * (1f - amount)).coerceIn(0f, 1f),
+    alpha = alpha,
+)
+
+fun contrastTextColor(bg: Color): Color =
+    if (bg.luminance() > 0.36f) SweetPalette.cocoaText else SweetPalette.cream
+
 fun sweetColors(): ColorScheme = darkColorScheme(
-    primary = Color(0xFFFFB300),
-    secondary = Color(0xFFFF8F00),
-    background = Color(0xFF26150E),       // тёплый тёмно-коричневый
-    surface = Color(0xFF33200F),
-    surfaceVariant = Color(0xFF4A2E15),
-    onPrimary = Color(0xFF33200F),
-    onBackground = Color(0xFFFFF3E0),
-    onSurface = Color(0xFFFFF3E0),
-    onSurfaceVariant = Color(0xFFD7CCC8),
+    primary = SweetPalette.honey,
+    secondary = SweetPalette.honeyDark,
+    background = SweetPalette.bgBottom,
+    surface = Color(0xFF332012),
+    surfaceVariant = Color(0xFF4A2E18),
+    onPrimary = SweetPalette.cocoaText,
+    onBackground = SweetPalette.cream,
+    onSurface = SweetPalette.cream,
+    onSurfaceVariant = Color(0xFFD7C2B0),
 )

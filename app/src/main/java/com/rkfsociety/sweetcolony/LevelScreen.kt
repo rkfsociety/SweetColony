@@ -41,11 +41,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import kotlin.math.hypot
 
 @Composable
 fun LevelScreen(
@@ -56,6 +57,7 @@ fun LevelScreen(
 ) {
     var attempt by remember(levelNumber) { mutableIntStateOf(0) }
     val game = remember(levelNumber, attempt) { Game(levelNumber) }
+    val totalSugar = remember(game) { game.sugarLeft.coerceAtLeast(1) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
     var fastForward by remember { mutableStateOf(false) }
 
@@ -76,44 +78,94 @@ fun LevelScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val progress = (1f - game.sugarLeft.toFloat() / totalSugar).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SweetPalette.screenBrush),
+    ) {
+        // Верхняя панель: назад, заголовок + прогресс, переключатель скорости 1×/2×
         Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(SweetPalette.dockBg.copy(alpha = 0.85f))
+                    .border(1.dp, SweetPalette.boardBorder, CircleShape),
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Назад",
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = SweetPalette.cream,
                 )
             }
-            Text("Уровень $levelNumber", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Уровень $levelNumber",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SweetPalette.cream,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${game.sugarLeft}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SweetPalette.honey,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(SweetPalette.dockBg)
+                        .border(0.5.dp, SweetPalette.boardBorder, RoundedCornerShape(3.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(SweetPalette.honeyDark, SweetPalette.honey)
+                                )
+                            ),
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .padding(end = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(
-                        if (fastForward) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant
+                        if (fastForward) Brush.verticalGradient(listOf(SweetPalette.honey, SweetPalette.honeyDark))
+                        else Brush.verticalGradient(listOf(Color(0xFF3A2315), SweetPalette.dockBg))
                     )
                     .border(
-                        1.dp,
-                        if (fastForward) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        RoundedCornerShape(12.dp),
+                        width = if (fastForward) 1.5.dp else 1.dp,
+                        color = if (fastForward) SweetPalette.honey.lighten(0.25f) else SweetPalette.boardBorder,
+                        shape = RoundedCornerShape(14.dp),
                     )
                     .clickable { fastForward = !fastForward }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 15.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (fastForward) "2×" else "1×",
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (fastForward) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (fastForward) SweetPalette.cocoaText else SweetPalette.cream,
                 )
             }
         }
@@ -122,109 +174,203 @@ fun LevelScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             Field(game)
         }
 
-        // поле гнёзд 4×4 прибито к низу экрана
-        Spacer(Modifier.height(8.dp))
+        // поле гнёзд 4×4 внизу экрана
+        Spacer(Modifier.height(6.dp))
         NestArrivals(game)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
     }
 
     when (dialogShown) {
         1 -> AlertDialog(
             onDismissRequest = {},
-            title = { Text("Уровень пройден!") },
+            containerColor = Color(0xFF2E1A10),
+            titleContentColor = SweetPalette.honey,
+            textContentColor = SweetPalette.cream,
+            title = { Text("Уровень пройден!", fontWeight = FontWeight.Bold) },
             text = { Text("Весь сахар доставлен в яму.") },
             confirmButton = {
-                TextButton(onClick = { onNext(levelNumber + 1) }) { Text("Дальше") }
+                TextButton(onClick = { onNext(levelNumber + 1) }) {
+                    Text("Дальше", color = SweetPalette.honey, fontWeight = FontWeight.Bold)
+                }
             },
             dismissButton = {
-                TextButton(onClick = onBack) { Text("На карту") }
+                TextButton(onClick = onBack) {
+                    Text("На карту", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             },
         )
         2 -> AlertDialog(
             onDismissRequest = {},
-            title = { Text("Поражение") },
+            containerColor = Color(0xFF2E1A10),
+            titleContentColor = Color(0xFFFF7043),
+            textContentColor = SweetPalette.cream,
+            title = { Text("Поражение", fontWeight = FontWeight.Bold) },
             text = { Text("Муравьям нечего собирать: путь к сахару закрыт.") },
             confirmButton = {
-                TextButton(onClick = { attempt++; dialogShown = 0 }) { Text("Заново") }
+                TextButton(onClick = { attempt++; dialogShown = 0 }) {
+                    Text("Заново", color = SweetPalette.honey, fontWeight = FontWeight.Bold)
+                }
             },
             dismissButton = {
-                TextButton(onClick = onBack) { Text("На карту") }
+                TextButton(onClick = onBack) {
+                    Text("На карту", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             },
         )
     }
 }
 
 /**
- * Игровое поле: яма + картина + коридор + панель гнёзд в одном боксе,
- * муравьи рисуются поверх отдельным слоем.
+ * Игровое поле: рамка доски, 3D-яма, сахарные кубики, муравьи и док панели гнёзд снизу.
  */
 @Composable
 private fun Field(game: Game) {
+    val lightPalette = remember { levelPalette.map { it.lighten(0.24f) } }
+    val darkPalette = remember { levelPalette.map { it.darken(0.24f) } }
+
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         val gridRows = Game.H + 2
-        val panelHeight = 28.dp
-        val gap = 2.dp
-        val cellDp = minOf(maxWidth / Game.W, (maxHeight - panelHeight - gap) / gridRows)
-        val fieldWidth = cellDp * Game.W
+        val boardPad = 6.dp
+        val dockHeight = 46.dp
+        val gap = 4.dp
+        val cellDp = minOf(
+            (maxWidth - boardPad * 2) / Game.W,
+            (maxHeight - dockHeight - gap - boardPad * 2) / gridRows,
+        )
+        val gridWidth = cellDp * Game.W
+        val boardWidth = gridWidth + boardPad * 2
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .width(fieldWidth)
-                    .height(cellDp * gridRows)
-            ) {
-                // фон: яма, картина из сахара
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val cs = size.width / Game.W
-                    // яма (ряд y=0)
-                    drawRoundRect(
-                        color = Color(0xFF120A05),
-                        topLeft = Offset(Game.PIT_X0 * cs, 0f),
-                        size = Size((Game.PIT_X1 - Game.PIT_X0 + 1) * cs, cs * 1.2f),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    .width(boardWidth)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF28150C), SweetPalette.boardBg)
+                        )
                     )
-                    // сахар
-                    val sugar = game.sugarLeft
-                    for (y in 0 until Game.H) for (x in 0 until Game.W) {
-                        val c = game.grid[y][x]
-                        if (c < 0) continue
+                    .border(1.5.dp, SweetPalette.boardBorder, RoundedCornerShape(16.dp))
+                    .padding(boardPad),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(gridWidth)
+                        .height(cellDp * gridRows)
+                ) {
+                    // фон: 3D-яма и глянцевые сахарные кубики
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val cs = size.width / Game.W
+                        // яма (ряд y=0): земляной ободок + глубокая тёмная воронка
+                        val pitLeft = Game.PIT_X0 * cs
+                        val pitWidth = (Game.PIT_X1 - Game.PIT_X0 + 1) * cs
+                        val pitHeight = cs * 1.45f
                         drawRoundRect(
-                            color = levelPalette[c],
-                            topLeft = Offset(x * cs + 0.5f, (y + 1) * cs + 0.5f),
-                            size = Size(cs - 1, cs - 1),
-                            cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                            color = Color(0xFF4B2E1B),
+                            topLeft = Offset(pitLeft - cs * 0.45f, -cs * 0.12f),
+                            size = Size(pitWidth + cs * 0.9f, pitHeight + cs * 0.28f),
+                            cornerRadius = CornerRadius(pitHeight * 0.6f),
                         )
-                        drawRect(
-                            color = Color.White.copy(alpha = 0.3f),
-                            topLeft = Offset(x * cs + 1.5f, (y + 1) * cs + 1.5f),
-                            size = Size(cs * 0.32f, cs * 0.32f),
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFF040201), Color(0xFF190C06)),
+                                startY = 0f,
+                                endY = pitHeight,
+                            ),
+                            topLeft = Offset(pitLeft, 0f),
+                            size = Size(pitWidth, pitHeight),
+                            cornerRadius = CornerRadius(pitHeight * 0.5f),
                         )
-                    }
-                }
-                // муравьи поверх поля (выходят из верхнего края гнёзд в ряд y = PANEL_Y)
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val cs = size.width / Game.W
-                    for (ant in game.ants) {
-                        if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
-                        drawCircle(
-                            color = levelPalette[ant.colorIndex],
-                            radius = cs * 0.32f,
-                            center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
-                        )
-                        if (ant.carrying) {
-                            drawCircle(
-                                color = Color.White,
-                                radius = cs * 0.14f,
-                                center = Offset((ant.x + 0.5f) * cs, (ant.y + 0.5f) * cs),
+                        // сахарные кубики с гранями и бликом
+                        val sugar = game.sugarLeft
+                        val cr = CornerRadius(1.2.dp.toPx())
+                        for (y in 0 until Game.H) for (x in 0 until Game.W) {
+                            val c = game.grid[y][x]
+                            if (c < 0) continue
+                            val px = x * cs
+                            val py = (y + 1) * cs
+                            val s = cs - 0.8f
+                            drawRoundRect(
+                                color = darkPalette[c],
+                                topLeft = Offset(px + 0.4f, py + 0.4f),
+                                size = Size(s, s),
+                                cornerRadius = cr,
                             )
+                            drawRoundRect(
+                                color = levelPalette[c],
+                                topLeft = Offset(px + 0.4f, py + 0.4f),
+                                size = Size(s, s * 0.80f),
+                                cornerRadius = cr,
+                            )
+                            drawRect(
+                                color = lightPalette[c],
+                                topLeft = Offset(px + 0.8f, py + 0.7f),
+                                size = Size(s - 0.8f, s * 0.22f),
+                            )
+                            drawRect(
+                                color = Color.White.copy(alpha = 0.48f),
+                                topLeft = Offset(px + 1.2f, py + 1.0f),
+                                size = Size(s * 0.28f, s * 0.22f),
+                            )
+                        }
+                    }
+                    // муравьи поверх поля (выходят из верхнего края гнёзд в ряд y = PANEL_Y)
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val cs = size.width / Game.W
+                        for (ant in game.ants) {
+                            if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
+                            val cx = (ant.x + 0.5f) * cs
+                            val cy = (ant.y + 0.5f) * cs
+                            val next = ant.path.firstOrNull()
+                            val rawDx = if (next != null) next.x - ant.x else 0f
+                            val rawDy = if (next != null) next.y - ant.y else -1f
+                            val len = hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
+                            val dx = if (len > 1e-3f) rawDx / len else 0f
+                            val dy = if (len > 1e-3f) rawDy / len else -1f
+
+                            val bodyColor = levelPalette[ant.colorIndex]
+                            val darkColor = darkPalette[ant.colorIndex]
+                            val r = cs * 0.36f
+                            val abdomen = Offset(cx - dx * r * 0.85f, cy - dy * r * 0.85f)
+                            val thorax = Offset(cx, cy)
+                            val head = Offset(cx + dx * r * 0.75f, cy + dy * r * 0.75f)
+
+                            // мягкая тень под телом
+                            drawCircle(Color.Black.copy(alpha = 0.45f), r * 0.95f, abdomen + Offset(0f, 1.5f))
+                            drawCircle(Color.Black.copy(alpha = 0.45f), r * 0.75f, head + Offset(0f, 1.5f))
+                            // брюшко, грудь, голова
+                            drawCircle(darkColor, r * 0.92f, abdomen)
+                            drawCircle(bodyColor, r * 0.72f, abdomen - Offset(0f, r * 0.12f))
+                            drawCircle(darkColor, r * 0.58f, thorax)
+                            drawCircle(bodyColor, r * 0.68f, head)
+
+                            // сахарный кристалл в лапках спереди, если несёт
+                            if (ant.carrying) {
+                                val sugarPos = Offset(cx + dx * r * 1.55f, cy + dy * r * 1.55f)
+                                val cube = cs * 0.52f
+                                drawRoundRect(
+                                    color = Color.White,
+                                    topLeft = Offset(sugarPos.x - cube / 2f, sugarPos.y - cube / 2f),
+                                    size = Size(cube, cube),
+                                    cornerRadius = CornerRadius(1.dp.toPx()),
+                                )
+                                drawRoundRect(
+                                    color = lightPalette[ant.colorIndex],
+                                    topLeft = Offset(sugarPos.x - cube * 0.35f, sugarPos.y - cube * 0.35f),
+                                    size = Size(cube * 0.7f, cube * 0.7f),
+                                    cornerRadius = CornerRadius(0.8.dp.toPx()),
+                                )
+                            }
                         }
                     }
                 }
@@ -233,47 +379,58 @@ private fun Field(game: Game) {
             // панель гнёзд строго под полем — муравьи выходят сверху гнёзд
             NestPanel(
                 game = game,
-                modifier = Modifier.width(fieldWidth),
+                modifier = Modifier.width(boardWidth),
             )
         }
     }
 }
 
-/** Панель 6 ячеек: поставленные гнёзда, из них выбегают муравьи. */
+/** Панель 6 ячеек: поставленные гнёзда, из них сверху выбегают муравьи. */
 @Composable
 private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(SweetPalette.dockBg)
+            .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(SweetPalette.slotBg)
                     .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                        RoundedCornerShape(6.dp),
+                        width = 1.dp,
+                        color = if (nest != null) levelPalette[nest.colorIndex].lighten(0.25f)
+                        else SweetPalette.slotBorder.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(9.dp),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (nest != null) {
+                    val base = levelPalette[nest.colorIndex]
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(2.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(levelPalette[nest.colorIndex]),
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(base.lighten(0.18f), base.darken(0.18f))
+                                )
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = nest.antsLeft.toString(),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = contrastTextColor(base),
                         )
                     }
                 }
@@ -285,31 +442,54 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
 /** Поле 4×4 внизу экрана: гнёзда приходят снизу; тапать можно только верхнее. */
 @Composable
 private fun NestArrivals(game: Game) {
-    Row(
+    Box(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(SweetPalette.dockBg)
+                .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(20.dp))
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             repeat(Game.COLS) { col ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     repeat(Game.VISIBLE) { row ->
                         val nest = game.columns[col].getOrNull(row)
                         val isTop = row == 0 && nest != null
+                        val orbSize = if (row == 0) 40.dp else 34.dp
+                        val base = if (nest != null) levelPalette[nest.colorIndex] else null
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(orbSize)
                                 .clip(CircleShape)
                                 .background(
-                                    if (nest != null) levelPalette[nest.colorIndex].copy(
-                                        alpha = if (isTop) 1f else 0.3f
-                                    ) else MaterialTheme.colorScheme.surfaceVariant
+                                    when {
+                                        base != null && isTop -> Brush.radialGradient(
+                                            colors = listOf(base.lighten(0.30f), base, base.darken(0.25f)),
+                                            center = Offset(30f, 24f),
+                                            radius = 90f,
+                                        )
+                                        base != null -> Brush.verticalGradient(
+                                            listOf(base.copy(alpha = 0.42f), base.darken(0.2f).copy(alpha = 0.35f))
+                                        )
+                                        else -> Brush.verticalGradient(
+                                            listOf(SweetPalette.slotBg.copy(alpha = 0.65f), SweetPalette.slotBg.copy(alpha = 0.4f))
+                                        )
+                                    }
                                 )
                                 .then(
-                                    if (isTop) Modifier.border(
-                                        2.dp,
-                                        MaterialTheme.colorScheme.primary,
+                                    if (isTop) Modifier.border(2.5.dp, SweetPalette.honey, CircleShape)
+                                    else Modifier.border(
+                                        1.dp,
+                                        SweetPalette.boardBorder.copy(alpha = 0.4f),
                                         CircleShape,
-                                    ) else Modifier
+                                    )
                                 )
                                 .then(
                                     if (isTop) Modifier.clickable {
@@ -320,12 +500,13 @@ private fun NestArrivals(game: Game) {
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (nest != null) {
+                            if (nest != null && base != null) {
                                 Text(
                                     text = nest.antsLeft.toString(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black,
+                                    fontSize = if (isTop) 13.sp else 11.sp,
+                                    fontWeight = if (isTop) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isTop) contrastTextColor(base)
+                                    else contrastTextColor(base).copy(alpha = 0.78f),
                                 )
                             }
                         }
