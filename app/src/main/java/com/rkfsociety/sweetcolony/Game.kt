@@ -72,17 +72,12 @@ class Game(val levelNumber: Int) {
         for (row in grid) for (c in row) if (c >= 0) counts[c]++
         sugarLeft = counts.sum()
         val rnd = Random(levelNumber * 31L + 7)
-        val minNest = 6
-        val maxNest = if (sugarLeft > 700) 16 else 12
         val nests = mutableListOf<Nest>()
         for (color in counts.indices) {
             var n = counts[color]
             while (n > 0) {
-                val size = when {
-                    n <= maxNest -> n
-                    n < minNest * 2 -> n / 2
-                    else -> minNest + rnd.nextInt(maxNest - minNest + 1)
-                }
+                val cap = min(n, MAX_NEST_ANTS)
+                val size = if (n <= 5) n else rnd.nextInt(1, cap + 1)
                 nests.add(Nest(color, size))
                 n -= size
             }
@@ -354,6 +349,7 @@ class Game(val levelNumber: Int) {
         const val PANEL = 6
         const val COLS = 4
         const val VISIBLE = 4
+        const val MAX_NEST_ANTS = 99
         const val SPEED = 15.0          // клеток в секунду
         const val SPAWN_INTERVAL = 0.4  // секунд между выходами муравьёв из гнезда
 
