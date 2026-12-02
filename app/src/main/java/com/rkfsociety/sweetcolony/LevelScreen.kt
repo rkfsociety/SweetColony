@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -56,6 +57,7 @@ fun LevelScreen(
     var attempt by remember(levelNumber) { mutableIntStateOf(0) }
     val game = remember(levelNumber, attempt) { Game(levelNumber) }
     var dialogShown by remember(game) { mutableIntStateOf(0) } // 0 нет, 1 win, 2 lose
+    var fastForward by remember { mutableStateOf(false) }
 
     // Кадровый цикл: симуляция на vsync (~60 FPS), движение муравьёв плавное
     LaunchedEffect(game) {
@@ -64,7 +66,7 @@ fun LevelScreen(
             val now = withFrameNanos { it }
             val dt = ((now - last) / 1e9).coerceAtMost(0.1)
             last = now
-            game.tick(dt)
+            game.tick(if (fastForward) dt * 2.0 else dt)
         }
     }
     LaunchedEffect(game.won, game.lost) {
@@ -87,6 +89,33 @@ fun LevelScreen(
                 )
             }
             Text("Уровень $levelNumber", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (fastForward) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .border(
+                        1.dp,
+                        if (fastForward) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        RoundedCornerShape(12.dp),
+                    )
+                    .clickable { fastForward = !fastForward }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (fastForward) "2×" else "1×",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (fastForward) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
 
         Box(
