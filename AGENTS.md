@@ -12,19 +12,20 @@
 
 ## Сборка
 
-- JDK 17 (Adoptium), Gradle 9.6.0 локально: `C:\github\Prog\gradle-9.6.0\bin\gradle.bat`,
-  SDK: `C:\Android\sdk` (путь к SDK задаётся в `local.properties`, в Git не попадает).
+- JDK 17 (Adoptium), Gradle 9.6.0. На домашнем ПК инструменты лежат в
+  `D:\github\PROG\jdk-17.0.21.1+2` и `D:\github\PROG\gradle-9.6.0`;
+  SDK задаётся в локальном `local.properties` и в Git не попадает. Пути другого
+  компьютера проверяй отдельно.
 - **Собираем только release** — он подписан ключом приложения. Debug-вариант
   на устройства не ставится никогда.
-- Команда: `C:\github\Prog\gradle-9.6.0\bin\gradle.bat :app:assembleRelease --no-daemon`
+- Команда на домашнем ПК: `D:\github\PROG\gradle-9.6.0\bin\gradle.bat :app:assembleRelease --no-daemon`
   из корня проекта. APK: `app/build/outputs/apk/release/app-release.apk`.
-- Ключи подписи лежат в приватном хранилище на Google Drive:
-  `%USERPROFILE%\Мой диск\Sweet Colony — ключи подписи` (путь читается из
-  `keystore.properties`; можно переопределить переменной `SWEETCOLONY_SIGNING_PROPERTIES`).
+- Файл `keystore.properties` лежит во внешнем приватном хранилище; путь к нему задаётся переменной
+  `SWEETCOLONY_SIGNING_PROPERTIES` (на домашнем ПК: `F:\Gdisk\RuStore\Sweet Colony\keystore.properties`).
   **Ключи и пароли не коммитить, не копировать в репозиторий и не выводить в чат/логи.**
 - Установка на смартфон: `adb connect 192.168.63.68:38201`, затем
   `adb -s 192.168.63.68:38201 install -r app\build\outputs\apk\release\app-release.apk`
-  (adb: `C:\Android\sdk\platform-tools\adb.exe`). Порт подключения может
+  (adb находится в `platform-tools` текущего Android SDK). Порт подключения может
   меняться — сверять с настройками «Отладка по Wi-Fi» на телефоне.
 - Версии: `versionName` по схеме `0.x.0`/`0.x.y`, `versionCode` только растёт.
 
