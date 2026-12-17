@@ -12,16 +12,23 @@
 
 ## Сборка
 
-- JDK 17 (Adoptium), Gradle 9.6.0. На домашнем ПК инструменты лежат в
+- JDK 17 (Adoptium; задан через `compileOptions` в `app/build.gradle.kts`);
+  Android Gradle Plugin 9.5.3 — версия из `plugins`-блока
+  корневого `build.gradle.kts`. Gradle внешний, без wrapper: его версия в
+  репозитории не зафиксирована и должна быть не ниже требуемой AGP.
+  На домашнем ПК инструменты лежат в
   `D:\github\PROG\jdk-17.0.21.1+2` и `D:\github\PROG\gradle-9.6.0`;
-  SDK задаётся в локальном `local.properties` и в Git не попадает. Пути другого
+  SDK задаётся в локальном `local.properties` и в Git не попадает, а
+  `compileSdk`/`targetSdk`/`minSdk` — в `app/build.gradle.kts`; version catalog
+  (`libs.versions.toml`) не используется. Пути другого
   компьютера проверяй отдельно.
 - **Собираем только release** — он подписан ключом приложения. Debug-вариант
   на устройства не ставится никогда.
 - Команда на домашнем ПК: `D:\github\PROG\gradle-9.6.0\bin\gradle.bat :app:assembleRelease --no-daemon`
   из корня проекта. APK: `app/build/outputs/apk/release/app-release.apk`.
 - Файл `keystore.properties` лежит во внешнем приватном хранилище; путь к нему задаётся переменной
-  `SWEETCOLONY_SIGNING_PROPERTIES` (на домашнем ПК: `F:\Gdisk\RuStore\Sweet Colony\keystore.properties`).
+  `SWEETCOLONY_SIGNING_PROPERTIES` с fallback на `F:\Gdisk\RuStore\Sweet Colony\keystore.properties`
+  (путь домашнего ПК).
   **Ключи и пароли не коммитить, не копировать в репозиторий и не выводить в чат/логи.**
 - Установка на смартфон: `adb connect 192.168.63.68:38201`, затем
   `adb -s 192.168.63.68:38201 install -r app\build\outputs\apk\release\app-release.apk`
