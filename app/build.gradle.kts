@@ -5,11 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Подпись: приватное хранилище ключей на Google Drive (см. docs/dev-environment.md
-// и README в папке RuStore). Путь можно переопределить переменной окружения.
+// Подпись: приватное хранилище ключей на F:\Gdisk\RuStore (см. docs/dev-environment.md
+// и README в папке RuStore). Путь переопределяется переменной окружения
+// SWEETCOLONY_SIGNING_PROPERTIES.
 val signingPropsFile = file(
     System.getenv("SWEETCOLONY_SIGNING_PROPERTIES")
-        ?: "C:\\Users\\USSR\\Мой диск\\Sweet Colony — ключи подписи\\keystore.properties"
+        ?: "F:\\Gdisk\\RuStore\\Sweet Colony\\keystore.properties"
 )
 val signingProps = Properties().apply {
     if (signingPropsFile.exists()) signingPropsFile.inputStream().use { load(it) }

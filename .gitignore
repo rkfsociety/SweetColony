@@ -8,3 +8,6 @@ captures/
 .cxx/
 build.log
 *.hprof
+keystore.properties
+*.jks
+*.keystore
