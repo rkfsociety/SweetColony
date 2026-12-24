@@ -145,7 +145,8 @@ class Game(
                     if (id >= 0) linkPositions.getOrPut(id) { mutableListOf() }.add(c to r)
                 }
             }
-            for ((_, pos) in linkPositions) {
+            for (id in linkPositions.keys.sorted()) {
+                val pos = linkPositions.getValue(id)
                 val allTopRow = pos.all { it.second == 0 }
                 val sameCol = pos.all { it.first == pos[0].first }
                 val contiguousFromTop = sameCol && pos.map { it.second }.sorted() == pos.indices.toList()
