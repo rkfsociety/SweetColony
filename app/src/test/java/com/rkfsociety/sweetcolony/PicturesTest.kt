@@ -1,8 +1,8 @@
 package com.rkfsociety.sweetcolony
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -15,10 +15,11 @@ class PicturesTest {
     @Test
     fun `generate is deterministic for the same level`() {
         for (level in listOf(1, 5, 42)) {
-            assertArrayEquals(
+            val a = Pictures.generate(level)
+            val b = Pictures.generate(level)
+            assertTrue(
                 "Картина уровня $level должна быть стабильной между запусками",
-                Pictures.generate(level),
-                Pictures.generate(level)
+                a.contentDeepEquals(b)
             )
         }
     }
