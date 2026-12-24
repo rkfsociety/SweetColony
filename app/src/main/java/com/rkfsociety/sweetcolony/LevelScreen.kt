@@ -543,7 +543,9 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                     }
                 }
                 val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
-                for ((linkId, pts) in groups) {
+                // Детерминированный порядок обхода (как в Game.kt, isBufferSolvable): sort по linkId
+                for (linkId in groups.keys.sorted()) {
+                    val pts = groups.getValue(linkId)
                     val lc = linkColors[linkId % linkColors.size]
                     for (i in 0 until pts.size - 1) {
                         drawLine(
