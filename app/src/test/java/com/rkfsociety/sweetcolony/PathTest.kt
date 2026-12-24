@@ -19,7 +19,7 @@ class PathTest {
         append(game.grid.contentDeepToString()); append('|')
         append(
             game.ants.joinToString(";") { ant ->
-                "$**********************************}) carrying=${ant.carrying} " +
+                "ant(color=${ant.colorIndex}, pos=${ant.x},${ant.y}) carrying=${ant.carrying} " +
                     "stuck=${ant.stuck} path=${ant.path.joinToString(",") { "${it.x}:${it.y}" }}"
             }
         )
