@@ -22,8 +22,9 @@
   `compileSdk`/`targetSdk`/`minSdk` — в `app/build.gradle.kts`; version catalog
   (`libs.versions.toml`) не используется. Пути другого
   компьютера проверяй отдельно.
-- **Собираем только release** — он подписан ключом приложения. Debug-вариант
-  на устройства не ставится никогда.
+- **На устройства ставим только подписанный release.** В GitHub Actions release
+  собирается и тестируется без ключа, затем отдельная задача подписывает APK/AAB
+  ключом приложения и проверяет отпечаток сертификата. Debug не распространяется.
 - Команда на домашнем ПК: `D:\github\PROG\gradle-9.6.0\bin\gradle.bat :app:assembleRelease --no-daemon`
   из корня проекта. APK: `app/build/outputs/apk/release/app-release.apk`.
 - Файл `keystore.properties` лежит во внешнем приватном хранилище; путь к нему задаётся переменной
@@ -34,7 +35,12 @@
   `adb -s 192.168.63.68:38201 install -r app\build\outputs\apk\release\app-release.apk`
   (adb находится в `platform-tools` текущего Android SDK). Порт подключения может
   меняться — сверять с настройками «Отладка по Wi-Fi» на телефоне.
-- Версии: `versionName` по схеме `0.x.0`/`0.x.y`, `versionCode` только растёт.
+- Версии: базовые `versionName` и `versionCode` в `version.properties`; CI
+  выбирает следующую patch-версию и монотонный код по `latest.json` текущего
+  релиза; можно указать возрастающую X.Y.Z вручную. Только проверенный свежий релиз хранится в GitHub.
+- GitHub Actions: `.github/workflows/android-release.yml`, запуск по изменениям
+  Android в `main` и вручную. Секреты только в защищённом окружении
+  `release-signing` (ветка `main`), не в исходниках и не в сборочном job.
 
 ## Соглашения кода
 

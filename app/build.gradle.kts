@@ -17,6 +17,20 @@ val signingProps = Properties().apply {
 }
 val signingDir = signingPropsFile.parentFile
 
+// В CI release собирается без ключа, подпись выполняется отдельной задачей.
+val ciUnsigned = providers.gradleProperty("ciUnsigned").orNull == "true"
+val releaseVersion = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+val ciVersionName = providers.gradleProperty("ciVersionName").orNull
+val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull
+require((ciVersionName == null) == (ciVersionCode == null)) { "Укажите обе части версии CI" }
+val effectiveVersionName = ciVersionName ?: releaseVersion.getProperty("versionName")
+val effectiveVersionCode = (ciVersionCode ?: releaseVersion.getProperty("versionCode")).toInt()
+require(effectiveVersionName.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) && effectiveVersionCode in 1..2100000000) {
+    "Некорректная версия релиза"
+}
+
 fun signingProp(key: String): String =
     signingProps.getProperty(key) ?: throw GradleException(
         "Не найден '$key' в ${signingPropsFile.path} — release-сборка без ключей невозможна."
@@ -31,12 +45,12 @@ android {
         applicationId = "com.rkfsociety.sweetcolony"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = effectiveVersionCode
+        versionName = effectiveVersionName
     }
 
     signingConfigs {
-        create("release") {
+        if (!ciUnsigned) create("release") {
             storeFile = file(File(signingDir, signingProp("releaseStoreFile")))
             storePassword = signingProp("releaseStorePassword")
             keyAlias = signingProp("releaseKeyAlias")
@@ -47,12 +61,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            if (!ciUnsigned) signingConfig = signingConfigs.getByName("release")
         }
         // Debug-вариант не используется и не подписывается: на устройства
         // ставится только release, подписанный ключом приложения.
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            if (!ciUnsigned) signingConfig = signingConfigs.getByName("release")
         }
     }
 

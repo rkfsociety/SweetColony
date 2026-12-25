@@ -1,0 +1,184 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия X.Y.Z (пусто — повысить patch автоматически)"
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "version.properties"
+      - "scripts/release_version.py"
+      - ".github/workflows/android-release.yml"
+
+concurrency:
+  group: sweetcolony-android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+      - name: Version tests
+        run: python3 -m unittest discover -s scripts -p 'test_release_version.py'
+      - name: Select next version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          args=()
+          if [[ -n "$latest" ]]; then
+            [[ "$latest" =~ ^sweetcolony-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$RUNNER_TEMP/previous"
+            args+=(--previous "$RUNNER_TEMP/previous/latest.json")
+          fi
+          python3 scripts/release_version.py --requested "$REQUESTED" --output "$GITHUB_OUTPUT" "${args[@]}"
+      - name: Test release and assemble unsigned intermediates
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          gradle :app:testReleaseUnitTest :app:assembleRelease :app:bundleRelease --no-daemon \
+            -PciUnsigned=true -PciVersionName="$VERSION" -PciVersionCode="$VERSION_CODE" \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/SweetColony-unsigned.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/unsigned/SweetColony-unsigned.aab"
+      - name: Hand off unsigned release intermediates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-release-intermediates
+          path: ${{ runner.temp }}/unsigned/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-and-release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.SWEETCOLONY_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release-signing
+    permissions:
+      contents: write
+    steps:
+      # No source checkout or Gradle execution: signing keys remain in this isolated job.
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-release-intermediates
+          path: ${{ runner.temp }}/unsigned
+      - name: Install signing tools
+        run: sdkmanager "build-tools;36.0.0" > /dev/null
+      - name: Sign release APK and AAB
+        env:
+          KEYSTORE_B64: ${{ secrets.SWEETCOLONY_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.SWEETCOLONY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SWEETCOLONY_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SWEETCOLONY_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.SWEETCOLONY_SIGNER_SHA256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" || -z "$KEY_ALIAS" || -z "$EXPECTED_CERT" ]]; then
+            echo "::error::Release signing configuration is missing"
+            exit 1
+          fi
+          tmp=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")
+          trap 'rm -f -- "$tmp/release.keystore" "$tmp/aligned.apk"; rmdir -- "$tmp"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$tmp/release.keystore"
+          unset KEYSTORE_B64
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p "$RUNNER_TEMP/signed"
+          "$tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/unsigned/SweetColony-unsigned.apk" "$tmp/aligned.apk"
+          "$tools/apksigner" sign --ks "$tmp/release.keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$RUNNER_TEMP/signed/SweetColony.apk" "$tmp/aligned.apk"
+          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/signed/SweetColony.apk"
+          cert=$("$tools/apksigner" verify --print-certs "$RUNNER_TEMP/signed/SweetColony.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [[ "$cert" =~ ^[0-9a-fA-F]{64}$ ]]
+          [[ "${cert,,}" == "${EXPECTED_CERT,,}" ]]
+          badging=$("$tools/aapt2" dump badging "$RUNNER_TEMP/signed/SweetColony.apk" | sed -n '1p')
+          [[ "$badging" == *"name='com.rkfsociety.sweetcolony'"* && "$badging" == *"versionCode='$VERSION_CODE'"* && "$badging" == *"versionName='$VERSION'"* ]]
+          jarsigner -keystore "$tmp/release.keystore" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "$RUNNER_TEMP/signed/SweetColony.aab" "$RUNNER_TEMP/unsigned/SweetColony-unsigned.aab" "$KEY_ALIAS" >/dev/null
+          jarsigner -verify "$RUNNER_TEMP/signed/SweetColony.aab" >/dev/null
+          unset STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          export CERT="$cert"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "signed"
+          apk = root / "SweetColony.apk"
+          with apk.open("rb") as f:
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          metadata = dict(version=os.environ["VERSION"], version_code=int(os.environ["VERSION_CODE"]),
+                          size=apk.stat().st_size, digest="sha256:" + digest,
+                          source_commit=os.environ["GITHUB_SHA"], certificate_sha256=os.environ["CERT"].lower())
+          (root / "latest.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          PY
+      - name: Publish new release, verify downloads, retain only latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="sweetcolony-v$VERSION"
+          signed="$RUNNER_TEMP/signed"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release tag already exists; inspect it before retrying"
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Sweet Colony $VERSION" --notes "Подписанная версия Sweet Colony $VERSION. APK для обновления, AAB для магазина." \
+            "$signed/SweetColony.apk" "$signed/SweetColony.aab" "$signed/latest.json"
+          mkdir -p "$RUNNER_TEMP/verify"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/verify" \
+            --pattern SweetColony.apk --pattern SweetColony.aab --pattern latest.json
+          for name in SweetColony.apk SweetColony.aab latest.json; do
+            cmp "$signed/$name" "$RUNNER_TEMP/verify/$name"
+          done
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" == "$tag" ]]
+          # Only delete old releases in this workflow's namespace, after verification.
+          while IFS= read -r previous; do
+            if [[ "$previous" != "$tag" && "$previous" =~ ^sweetcolony-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              gh release delete "$previous" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            fi
+          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
