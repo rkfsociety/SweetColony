@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun MenuScreen(onPlay: () -> Unit, onSettings: () -> Unit) {
+fun MenuScreen(
+    versionName: String,
+    updateVersion: String?,
+    onPlay: () -> Unit,
+    onSettings: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -115,12 +121,13 @@ fun MenuScreen(onPlay: () -> Unit, onSettings: () -> Unit) {
                     .clip(RoundedCornerShape(12.dp))
                     .background(SweetPalette.dockBg.copy(alpha = 0.7f))
                     .border(1.dp, SweetPalette.boardBorder.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .clickable(enabled = updateVersion != null, onClick = onSettings)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "v0.1.0",
+                    text = if (updateVersion == null) "v$versionName" else "v$versionName · Доступно v$updateVersion",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (updateVersion == null) MaterialTheme.colorScheme.onSurfaceVariant else SweetPalette.honey,
                 )
             }
         }

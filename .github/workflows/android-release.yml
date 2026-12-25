@@ -2,19 +2,10 @@ name: Android release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Версия X.Y.Z (пусто — повысить patch автоматически)"
-        required: false
-        type: string
   push:
     branches: [main]
     paths:
-      - "app/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
       - "version.properties"
-      - "scripts/release_version.py"
       - ".github/workflows/android-release.yml"
 
 concurrency:
@@ -32,6 +23,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       version_code: ${{ steps.version.outputs.version_code }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -57,7 +49,6 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ inputs.version || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -68,16 +59,33 @@ jobs:
             gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$RUNNER_TEMP/previous"
             args+=(--previous "$RUNNER_TEMP/previous/latest.json")
           fi
-          python3 scripts/release_version.py --requested "$REQUESTED" --output "$GITHUB_OUTPUT" "${args[@]}"
+          python3 scripts/release_version.py --output "$GITHUB_OUTPUT" "${args[@]}"
       - name: Test release and assemble unsigned intermediates
         env:
           VERSION: ${{ steps.version.outputs.version }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           set -euo pipefail
-          gradle :app:testReleaseUnitTest :app:assembleRelease :app:bundleRelease --no-daemon \
-            -PciUnsigned=true -PciVersionName="$VERSION" -PciVersionCode="$VERSION_CODE" \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          common=(--no-daemon -PciUnsigned=true -PciVersionName="$VERSION" -PciVersionCode="$VERSION_CODE" '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8')
+          gradle :app:tasks --all "${common[@]}" | tee "$RUNNER_TEMP/gradle-tasks.txt"
+          # AGP versions may rename the host-unit-test task. Never silently skip tests.
+          unit=""
+          for task in testReleaseUnitTest testReleaseHostTest testReleaseHostTests testRelease test testDebugUnitTest; do
+            if grep -Eq "^$task([[:space:]]|$)" "$RUNNER_TEMP/gradle-tasks.txt"; then
+              unit="$task"
+              break
+            fi
+          done
+          if [[ -z "$unit" ]]; then echo "::error::No host unit-test task found"; exit 1; fi
+          gradle ":app:$unit" :app:assembleRelease :app:bundleRelease "${common[@]}"
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          reports = list(pathlib.Path("app/build").rglob("TEST-*.xml"))
+          count = sum(int(ET.parse(path).getroot().get("tests", "0")) for path in reports)
+          if count < 1:
+              raise SystemExit("No actual JVM unit tests executed")
+          print(f"Verified {count} executed JVM tests")
+          PY
           mkdir -p "$RUNNER_TEMP/unsigned"
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/SweetColony-unsigned.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/unsigned/SweetColony-unsigned.aab"
@@ -91,7 +99,7 @@ jobs:
 
   sign-and-release:
     needs: build
-    if: github.ref == 'refs/heads/main' && vars.SWEETCOLONY_RELEASE_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true' && vars.SWEETCOLONY_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release-signing

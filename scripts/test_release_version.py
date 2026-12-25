@@ -1,23 +1,26 @@
 import unittest
-from release_version import next_version
+from release_version import release_version
 
 class VersionTests(unittest.TestCase):
     def test_first_and_next(self):
-        self.assertEqual(next_version("0.1.0", 1), ("0.1.1", 2))
-        self.assertEqual(next_version("0.1.0", 1, {"version": "0.1.1", "version_code": 2}), ("0.1.2", 3))
+        self.assertEqual(release_version("0.1.1", 2), ("0.1.1", 2, True))
+        self.assertEqual(release_version("0.1.2", 3, {"version": "0.1.1", "version_code": 2}), ("0.1.2", 3, True))
 
-    def test_source_and_manual_version(self):
-        self.assertEqual(next_version("0.2.0", 1, {"version": "0.1.9", "version_code": 10}), ("0.2.1", 11))
-        self.assertEqual(next_version("0.1.0", 1, {"version": "0.1.9", "version_code": 10}, "0.2.0"), ("0.2.0", 11))
-        with self.assertRaises(ValueError):
-            next_version("0.1.0", 1, {"version": "0.1.9", "version_code": 10}, "0.1.8")
+    def test_equal_version_skips_publication(self):
+        self.assertEqual(release_version("0.1.1", 2, {"version": "0.1.1", "version_code": 2}), ("0.1.1", 2, False))
 
-    def test_malformed_and_rollback(self):
-        for version in ("v0.1.1", "01.2.3", "0.1.1\n", "0.1.0"):
+    def test_both_parts_must_rise(self):
+        previous = {"version": "0.1.9", "version_code": 10}
+        for name, code in (("0.1.9", 11), ("0.2.0", 10), ("0.1.8", 11), ("0.2.0", 9)):
             with self.assertRaises(ValueError):
-                next_version("0.1.0", 1, requested=version)
+                release_version(name, code, previous)
+
+    def test_malformed(self):
+        for version in ("v0.1.1", "01.2.3", "0.1.1\n"):
+            with self.assertRaises(ValueError):
+                release_version(version, 1)
         with self.assertRaises(ValueError):
-            next_version("0.1.0", 1, {"version": "0.1.1", "version_code": True})
+            release_version("0.1.1", True)
 
 if __name__ == "__main__":
     unittest.main()

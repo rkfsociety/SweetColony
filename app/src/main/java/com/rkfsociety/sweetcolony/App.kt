@@ -34,6 +34,21 @@ fun SweetColonyApp() {
     val prefs = remember { context.getSharedPreferences("progress", Context.MODE_PRIVATE) }
     var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
     val sound = remember { SoundEngine(context.applicationContext) }
+    val updater = remember { UpdateController(context.applicationContext) }
+
+    DisposableEffect(lifecycleOwner, updater) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) updater.checkAutomatically()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            updater.checkAutomatically()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            updater.close()
+        }
+    }
 
     DisposableEffect(lifecycleOwner, sound) {
         val observer = LifecycleEventObserver { _, event ->
@@ -58,6 +73,8 @@ fun SweetColonyApp() {
             Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 when (val s = screen) {
                 is Screen.Menu -> MenuScreen(
+                    versionName = updater.versionName,
+                    updateVersion = updater.state.availableVersion(),
                     onPlay = {
                         sound.playTap()
                         screen = Screen.Map
@@ -69,6 +86,7 @@ fun SweetColonyApp() {
                 )
                 is Screen.Settings -> SettingsScreen(
                     sound = sound,
+                    updater = updater,
                     onBack = { screen = Screen.Menu },
                 )
                 is Screen.Map -> MapScreen(
