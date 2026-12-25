@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -212,42 +215,187 @@ fun LevelScreen(
         Spacer(Modifier.height(10.dp))
     }
 
-    when (dialogShown) {
-        1 -> AlertDialog(
-            onDismissRequest = {},
-            containerColor = SweetPalette.cardBottom,
-            titleContentColor = SweetPalette.honey,
-            textContentColor = SweetPalette.cream,
-            title = { Text("Уровень пройден!", fontWeight = FontWeight.Bold) },
-            text = { Text("Весь сахар доставлен в яму.") },
-            confirmButton = {
-                TextButton(onClick = { onNext(levelNumber + 1) }) {
-                    Text("Дальше", color = SweetPalette.honey, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onBack) {
-                    Text("На карту", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
+    if (dialogShown != 0) {
+        ResultOverlay(
+            levelNumber = levelNumber,
+            won = dialogShown == 1,
+            sugarLeft = game.sugarLeft,
+            totalSugar = totalSugar,
+            onNextLevel = { onNext(levelNumber + 1) },
+            onRetry = { attempt++; dialogShown = 0 },
+            onMap = onBack,
         )
-        2 -> AlertDialog(
-            onDismissRequest = {},
-            containerColor = SweetPalette.cardBottom,
-            titleContentColor = SweetPalette.danger,
-            textContentColor = SweetPalette.cream,
-            title = { Text("Поражение", fontWeight = FontWeight.Bold) },
-            text = { Text("Муравьям нечего собирать: путь к сахару закрыт.") },
-            confirmButton = {
-                TextButton(onClick = { attempt++; dialogShown = 0 }) {
-                    Text("Заново", color = SweetPalette.honey, fontWeight = FontWeight.Bold)
+    }
+}
+
+/**
+ * Карточка итога уровня в новом стиле: номер уровня, фактический итог по
+ * собранному сахару и действия («Следующий уровень», «Повторить», «На карту»).
+ * Показывается поверх игрового поля: затемнение гасит касания сквозь карточку,
+ * системные жесты не перехватываются; на низких экранах содержимое прокручивается.
+ */
+@Composable
+private fun ResultOverlay(
+    levelNumber: Int,
+    won: Boolean,
+    sugarLeft: Int,
+    totalSugar: Int,
+    onNextLevel: () -> Unit,
+    onRetry: () -> Unit,
+    onMap: () -> Unit,
+) {
+    val result = SugarResult.of(totalSugar, sugarLeft)
+    val accent = if (won) SweetPalette.success else SweetPalette.danger
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            // гасим касания, чтобы поле под карточкой не реагировало
+            .clickable(onClick = {}),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 360.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(SweetPalette.cardBrush)
+                .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Чип с номером уровня
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(SweetPalette.dockBg)
+                    .border(1.dp, SweetPalette.boardBorder, CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = "Уровень $levelNumber",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SweetPalette.muted,
+                )
+            }
+            // Круглый знак итога: звезда при победе, восклицание при поражении
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(if (won) SweetPalette.honeyBrush else accent.copy(alpha = 0.18f))
+                    .border(
+                        width = 1.5.dp,
+                        color = if (won) SweetPalette.honey.lighten(0.25f) else accent,
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (won) "★" else "!",
+                    fontSize = if (won) 28.sp else 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (won) SweetPalette.cocoaText else accent,
+                )
+            }
+            Text(
+                text = if (won) "Уровень пройден!" else "Поражение",
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = if (won) "Весь сахар доставлен в яму."
+                else "Муравьям нечего собирать: путь к сахару закрыт.",
+                fontSize = 13.sp,
+                color = SweetPalette.muted,
+                textAlign = TextAlign.Center,
+            )
+            // Реальный итог по собранному сахару
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SweetPalette.dockBg)
+                    .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Сахар собран",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = SweetPalette.muted,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "${result.collected} из ${result.total}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SweetPalette.honey,
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = onBack) {
-                    Text("На карту", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(SweetPalette.slotBg)
+                        .border(0.5.dp, SweetPalette.boardBorder, RoundedCornerShape(4.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(result.fraction.coerceIn(0f, 1f))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(SweetPalette.honeyBrush),
+                    )
                 }
-            },
+                Text(
+                    text = "Собрано ${(result.fraction * 100).toInt()}%",
+                    fontSize = 11.sp,
+                    color = SweetPalette.muted,
+                )
+            }
+            if (won) {
+                ResultButton(label = "Следующий уровень", primary = true, onClick = onNextLevel)
+                ResultButton(label = "Повторить", primary = false, onClick = onRetry)
+            } else {
+                ResultButton(label = "Повторить", primary = true, onClick = onRetry)
+            }
+            ResultButton(label = "На карту", primary = false, onClick = onMap)
+        }
+    }
+}
+
+/** Кнопка карточки итога: primary — медовая акцентная, иначе контурная. */
+@Composable
+private fun ResultButton(label: String, primary: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (primary) SweetPalette.honeyBrush else SweetPalette.slotBg)
+            .border(
+                width = 1.dp,
+                color = if (primary) SweetPalette.honey.lighten(0.25f) else SweetPalette.slotBorder,
+                shape = RoundedCornerShape(16.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = if (primary) 13.dp else 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = if (primary) 16.sp else 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (primary) SweetPalette.cocoaText else SweetPalette.cream,
         )
     }
 }
