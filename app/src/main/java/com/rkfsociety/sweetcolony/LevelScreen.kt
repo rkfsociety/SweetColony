@@ -393,6 +393,15 @@ private fun Field(game: Game) {
                                     cornerRadius = CornerRadius(0.8.dp.toPx()),
                                 )
                             }
+
+                            // Застрял: точка-индикатор над головой (цвет из levelPalette, контраст — тёмная подложка)
+                            if (ant.stuck) {
+                                val indC = Offset(cx, cy - r * 2.15f)
+                                drawCircle(Color.Black.copy(alpha = 0.55f), cs * 0.34f, indC)
+                                drawCircle(levelPalette[ant.colorIndex], cs * 0.28f, indC)
+                                drawRect(Color.White, topLeft = Offset(indC.x - cs * 0.045f, indC.y - cs * 0.17f), size = Size(cs * 0.09f, cs * 0.17f))
+                                drawCircle(Color.White, cs * 0.045f, Offset(indC.x, indC.y + cs * 0.12f))
+                            }
                         }
                     }
                 }
