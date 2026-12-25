@@ -22,20 +22,29 @@ val levelPalette: List<Color> = listOf(
     Color(0xFF3949AB), // тёмно-синий
 )
 
+// Оформление интерфейса не влияет на levelPalette: сахар и муравьи
+// продолжают использовать те же двенадцать игровых цветов.
 object SweetPalette {
-    val bgTop = Color(0xFF2D1910)
-    val bgBottom = Color(0xFF170B06)
-    val boardBg = Color(0xFF21110A)
-    val boardBorder = Color(0xFF5A3921)
-    val dockBg = Color(0xFF1B0E08)
-    val slotBg = Color(0xFF2E1A10)
-    val slotBorder = Color(0xFF6B462A)
-    val honey = Color(0xFFFFB830)
-    val honeyDark = Color(0xFFE08A00)
-    val cream = Color(0xFFFFF4E3)
-    val cocoaText = Color(0xFF1E1008)
+    val bgTop = Color(0xFF3B2945)
+    val bgBottom = Color(0xFF181327)
+    val boardBg = Color(0xFF262034)
+    val boardBorder = Color(0xFF77566D)
+    val dockBg = Color(0xFF21192D)
+    val slotBg = Color(0xFF382C45)
+    val slotBorder = Color(0xFF81677A)
+    val honey = Color(0xFFFFD278)
+    val honeyDark = Color(0xFFF4A747)
+    val cream = Color(0xFFFFF3E9)
+    val cocoaText = Color(0xFF291A23)
+    val muted = Color(0xFFD4C1D4)
+    val cardTop = Color(0xFF3D2D48)
+    val cardBottom = Color(0xFF2A2239)
+    val success = Color(0xFF95E2B9)
+    val danger = Color(0xFFFFAB9E)
 
     val screenBrush = Brush.verticalGradient(listOf(bgTop, bgBottom))
+    val cardBrush = Brush.verticalGradient(listOf(cardTop, cardBottom))
+    val honeyBrush = Brush.verticalGradient(listOf(honey, honeyDark))
 }
 
 fun Color.lighten(amount: Float): Color = Color(
@@ -59,10 +68,10 @@ fun sweetColors(): ColorScheme = darkColorScheme(
     primary = SweetPalette.honey,
     secondary = SweetPalette.honeyDark,
     background = SweetPalette.bgBottom,
-    surface = Color(0xFF332012),
-    surfaceVariant = Color(0xFF4A2E18),
+    surface = SweetPalette.cardBottom,
+    surfaceVariant = SweetPalette.slotBg,
     onPrimary = SweetPalette.cocoaText,
     onBackground = SweetPalette.cream,
     onSurface = SweetPalette.cream,
-    onSurfaceVariant = Color(0xFFD7C2B0),
+    onSurfaceVariant = SweetPalette.muted,
 )

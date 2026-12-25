@@ -116,10 +116,10 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
                     if (level > 1) {
                         Box(
                             modifier = Modifier
-                                .width(4.dp)
-                                .height(22.dp)
+                                .width(3.dp)
+                                .height(16.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(SweetPalette.honey.copy(alpha = 0.7f)),
+                                .background(SweetPalette.honey.copy(alpha = 0.45f)),
                         )
                     }
                 }
@@ -134,13 +134,13 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
     val completed = level < unlockedMax
     val isCurrent = level == unlockedMax
     val cardBg = when {
-        isCurrent -> Brush.horizontalGradient(listOf(Color(0xFF422716), Color(0xFF2B170C)))
-        unlocked -> Brush.horizontalGradient(listOf(Color(0xFF321D11), Color(0xFF23130A)))
-        else -> Brush.horizontalGradient(listOf(Color(0xFF23150E), Color(0xFF1B100A)))
+        isCurrent -> Brush.horizontalGradient(listOf(SweetPalette.cardTop.lighten(0.08f), SweetPalette.cardBottom))
+        unlocked -> SweetPalette.cardBrush
+        else -> Brush.horizontalGradient(listOf(SweetPalette.dockBg, SweetPalette.bgBottom))
     }
     val borderColor = when {
         isCurrent -> SweetPalette.honey
-        completed -> Color(0xFF66BB6A).copy(alpha = 0.75f)
+        completed -> SweetPalette.success.copy(alpha = 0.6f)
         else -> SweetPalette.boardBorder.copy(alpha = 0.55f)
     }
 
@@ -159,7 +159,7 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (unlocked) SweetPalette.dockBg else Color(0xFF2A1D16))
+                .background(if (unlocked) SweetPalette.dockBg else SweetPalette.slotBg)
                 .border(
                     width = if (isCurrent) 2.dp else 1.dp,
                     color = if (isCurrent) SweetPalette.honey else SweetPalette.boardBorder,
@@ -190,7 +190,7 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
                 },
                 fontSize = 12.sp,
                 color = when {
-                    completed -> Color(0xFF81C784)
+                    completed -> SweetPalette.success
                     isCurrent -> SweetPalette.honey
                     else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 },

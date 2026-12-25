@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +51,7 @@ fun MenuScreen(
     ) {
         // Мягкое медовое свечение за эмблемой
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // Статичные сахарные конфетти и мягкие пятна цвета.
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -60,56 +64,82 @@ fun MenuScreen(
                 center = Offset(size.width * 0.5f, size.height * 0.30f),
                 radius = size.width * 0.65f,
             )
+            val decorations = listOf(
+                Triple(0.13f, 0.16f, 0),
+                Triple(0.85f, 0.23f, 6),
+                Triple(0.08f, 0.43f, 7),
+                Triple(0.91f, 0.49f, 1),
+                Triple(0.15f, 0.78f, 4),
+                Triple(0.83f, 0.86f, 5),
+            )
+            decorations.forEachIndexed { index, (x, y, colorIndex) ->
+                val r = size.width * if (index % 2 == 0) 0.035f else 0.022f
+                val p = Offset(size.width * x, size.height * y)
+                drawCircle(levelPalette[colorIndex].copy(alpha = 0.13f), r, p)
+                drawCircle(Color.White.copy(alpha = 0.08f), r * 0.27f, p - Offset(r * 0.32f, r * 0.32f))
+            }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            Text(
+                text = "САХАРНАЯ ГОЛОВОЛОМКА",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = SweetPalette.muted,
+                letterSpacing = 2.sp,
+            )
+            Spacer(Modifier.height(18.dp))
             SugarEmblem()
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "Sweet Colony",
-                fontSize = 42.sp,
+                fontSize = 38.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = SweetPalette.honey,
                 letterSpacing = 0.5.sp,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "разбирай сахарные картины колонией муравьёв",
+                text = "Расставляй гнёзда.\nРазбирай картины по сахаринке.",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 21.sp,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(44.dp))
+            Spacer(Modifier.height(34.dp))
             Button(
                 onClick = onPlay,
                 modifier = Modifier
-                    .widthIn(min = 240.dp)
-                    .height(58.dp),
-                shape = RoundedCornerShape(18.dp),
+                    .widthIn(max = 320.dp)
+                    .fillMaxWidth()
+                    .height(60.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SweetPalette.honey,
                     contentColor = SweetPalette.cocoaText,
                 ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
             ) {
-                Text("Играть", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Играть  →", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
             }
             Spacer(Modifier.height(14.dp))
             OutlinedButton(
                 onClick = onSettings,
                 modifier = Modifier
-                    .widthIn(min = 240.dp)
+                    .widthIn(max = 320.dp)
+                    .fillMaxWidth()
                     .height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.5.dp, SweetPalette.boardBorder),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SweetPalette.boardBg.copy(alpha = 0.7f),
+                    containerColor = SweetPalette.cardTop.copy(alpha = 0.75f),
                     contentColor = SweetPalette.cream,
                 ),
             ) {
@@ -148,15 +178,8 @@ private fun SugarEmblem() {
     )
     Box(
         modifier = Modifier
-            .size(124.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF3A2214), SweetPalette.dockBg)
-                )
-            )
-            .border(2.dp, SweetPalette.boardBorder, RoundedCornerShape(28.dp))
-            .padding(16.dp),
+            .size(178.dp)
+            .padding(9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -178,7 +201,7 @@ private fun SugarEmblem() {
                     color = Color.Black.copy(alpha = 0.35f),
                     topLeft = Offset(px + 1.5f, py + 2.5f),
                     size = Size(cs - 2f, cs - 2f),
-                    cornerRadius = CornerRadius(3.dp.toPx()),
+                    cornerRadius = CornerRadius(4.dp.toPx()),
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(

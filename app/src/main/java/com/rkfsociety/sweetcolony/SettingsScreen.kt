@@ -33,8 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,8 +87,15 @@ internal fun SettingsScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                text = "ЗВУК И МУЗЫКА",
+                color = SweetPalette.muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+            )
             AudioSettingCard(
                 title = "Звуковые эффекты",
                 subtitle = "Клики, гнёзда, сбор сахара и победа",
@@ -121,7 +126,7 @@ internal fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SweetPalette.honey,
                     contentColor = SweetPalette.cocoaText,
@@ -130,6 +135,14 @@ internal fun SettingsScreen(
                 Text("Проверить звук", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
 
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "ПРИЛОЖЕНИЕ",
+                color = SweetPalette.muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+            )
             UpdateSettingsCard(updater)
         }
     }
@@ -148,11 +161,9 @@ private fun AudioSettingCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.horizontalGradient(listOf(Color(0xFF331E12), Color(0xFF24140B)))
-            )
+            .background(SweetPalette.cardBrush)
             .border(1.dp, SweetPalette.boardBorder, RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -184,28 +195,30 @@ private fun AudioSettingCard(
                 ),
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text("Громкость", fontSize = 12.sp, color = SweetPalette.muted)
+            Spacer(Modifier.weight(1f))
             Text(
-                text = "Громкость: ${(volume * 100).roundToInt()}%",
+                text = "${(volume * 100).roundToInt()}%",
                 fontSize = 13.sp,
-                color = if (enabled) SweetPalette.honey else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(120.dp),
-            )
-            Slider(
-                value = volume,
-                onValueChange = onVolumeChange,
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-                colors = SliderDefaults.colors(
-                    thumbColor = SweetPalette.honey,
-                    activeTrackColor = SweetPalette.honey,
-                    inactiveTrackColor = SweetPalette.dockBg,
-                ),
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) SweetPalette.honey else SweetPalette.muted,
             )
         }
+        Slider(
+            value = volume,
+            onValueChange = onVolumeChange,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = SweetPalette.honey,
+                activeTrackColor = SweetPalette.honey,
+                inactiveTrackColor = SweetPalette.dockBg,
+            ),
+        )
     }
 }
