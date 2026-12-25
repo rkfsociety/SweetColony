@@ -287,11 +287,22 @@ private fun ResultOverlay(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(if (won) SweetPalette.honeyBrush else accent.copy(alpha = 0.18f))
-                    .border(
-                        width = 1.5.dp,
-                        color = if (won) SweetPalette.honey.lighten(0.25f) else accent,
-                        shape = CircleShape,
+                    // Фон победы и поражения разведены в отдельные ветки:
+                    // каждая даёт строго Brush или строго Color, без общего Any.
+                    .then(
+                        if (won) {
+                            Modifier
+                                .background(SweetPalette.honeyBrush)
+                                .border(1.5.dp, SweetPalette.honey.lighten(0.25f), CircleShape)
+                        } else {
+                            Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.10f)),
+                                    ),
+                                )
+                                .border(1.5.dp, accent, CircleShape)
+                        },
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -381,11 +392,17 @@ private fun ResultButton(label: String, primary: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (primary) SweetPalette.honeyBrush else SweetPalette.slotBg)
-            .border(
-                width = 1.dp,
-                color = if (primary) SweetPalette.honey.lighten(0.25f) else SweetPalette.slotBorder,
-                shape = RoundedCornerShape(16.dp),
+            // Аналогично знаку итога: никаких Brush/Color в одном выражении.
+            .then(
+                if (primary) {
+                    Modifier
+                        .background(SweetPalette.honeyBrush)
+                        .border(1.dp, SweetPalette.honey.lighten(0.25f), RoundedCornerShape(16.dp))
+                } else {
+                    Modifier
+                        .background(SweetPalette.slotBg)
+                        .border(1.dp, SweetPalette.slotBorder, RoundedCornerShape(16.dp))
+                },
             )
             .clickable(onClick = onClick)
             .padding(vertical = if (primary) 13.dp else 11.dp),
