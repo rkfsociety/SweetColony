@@ -4,9 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Any push that can affect build, tests or release logic runs the checks.
+    # Signed release publication stays gated by scripts/release_version.py:
+    # a release is created only when both version parts grew past the last
+    # published release, so plain fixes without a version bump never publish.
     paths:
       - "version.properties"
       - ".github/workflows/android-release.yml"
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "scripts/**"
 
 concurrency:
   group: sweetcolony-android-release
@@ -44,7 +52,7 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.2/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Version tests
-        run: python3 -m unittest discover -s scripts -p 'test_release_version.py'
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Select next version
         id: version
         env:
