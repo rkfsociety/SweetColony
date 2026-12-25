@@ -89,6 +89,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/unsigned"
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/SweetColony-unsigned.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/unsigned/SweetColony-unsigned.aab"
+      - name: Preserve unit-test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unit-test-reports
+          path: app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Hand off unsigned release intermediates
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

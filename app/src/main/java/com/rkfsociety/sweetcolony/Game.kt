@@ -86,7 +86,7 @@ class Game(
         }
         nests.shuffle(rnd)
         for (idx in nests.indices) {
-            columns[idx % COLS].addLast(nests[idx])
+            columns[idx % COLS].add(nests[idx])
         }
         setupLinks(rnd)
     }
