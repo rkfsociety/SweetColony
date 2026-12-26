@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -545,6 +546,24 @@ private fun Field(game: Game) {
                             drawCircle(bodyColor, r * 0.72f, abdomen - Offset(0f, r * 0.12f))
                             drawCircle(darkColor, r * 0.58f, thorax)
                             drawCircle(bodyColor, r * 0.68f, head)
+
+                            // Муравей застрял (план пути пуст — глухой тупик): серое кольцо
+                            // ожидания поверх тела. Маркер статичный: пока симуляция ждёт,
+                            // состояние не меняется и кадр не перерисовывается лишний раз.
+                            if (ant.stuck) {
+                                drawCircle(
+                                    color = Color.Black.copy(alpha = 0.35f),
+                                    radius = r * 1.45f,
+                                    center = Offset(cx, cy),
+                                    style = Stroke(width = cs * 0.14f),
+                                )
+                                drawCircle(
+                                    color = SweetPalette.muted,
+                                    radius = r * 1.35f,
+                                    center = Offset(cx, cy),
+                                    style = Stroke(width = cs * 0.08f),
+                                )
+                            }
 
                             // сахарный кристалл в лапках спереди, если несёт
                             if (ant.carrying) {
