@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -207,8 +208,21 @@ object Pictures {
         return 0
     }
 
+    private fun lollipop(nx: Double, ny: Double): Int {
+        // Круглая конфета с акцентным кольцом-«завитком» на палочке
+        val dy = ny + 0.38
+        val r2 = nx * nx + dy * dy
+        if (r2 <= 0.45 * 0.45) {
+            val r = sqrt(r2)
+            if (r <= 0.14 || (r >= 0.24 && r <= 0.34)) return 2 // сердцевина и кольцо — акцент
+            return 1
+        }
+        if (abs(nx) <= 0.07 && ny >= 0.07 && ny <= 0.9) return 1 // палочка
+        return 0
+    }
+
     private val motifs: List<ShapeFn> = listOf(
         ::heart, ::star, ::mushroom, ::flower, ::house,
-        ::fish, ::tree, ::smiley, ::diamond, ::apple, ::cat,
+        ::fish, ::tree, ::smiley, ::diamond, ::apple, ::cat, ::lollipop,
     )
 }
