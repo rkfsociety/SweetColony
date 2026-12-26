@@ -64,6 +64,9 @@ class Game(
     private var gridVersion = 0
     private val reachableByColor = IntArray(levelPalette.size)
     private var reachableVersion = -1
+    private var sugarTargetsVersion = -1
+    private val sugarTargetsByColor = Array(levelPalette.size) { emptySet<P>() }
+    private val pitTargets: Set<P> = pitXs().mapTo(HashSet()) { P(it, 0) }
 
     init {
         setupNests()
@@ -352,14 +355,13 @@ class Game(
 
     private fun plan(ant: Ant) {
         if (ant.carrying) {
-            val pit = pitXs().mapTo(HashSet()) { P(it, 0) }
-            ant.path = bfs(ant.cell, pit) ?: run {
+            ant.path = bfs(ant.cell, pitTargets) ?: run {
                 ant.stuck = true
                 ant.stuckVersion = gridVersion
                 return
             }
         } else {
-            val targets = sugarCellsOf(ant.colorIndex)
+            val targets = sugarTargetsOf(ant.colorIndex)
             if (targets.isEmpty()) {
                 ant.stuck = true
                 ant.stuckVersion = gridVersion
@@ -419,12 +421,23 @@ class Game(
         }
     }
 
-    private fun sugarCellsOf(colorIndex: Int): Set<P> {
-        val out = HashSet<P>()
-        for (y in 0 until H) for (x in 0 until W) {
-            if (grid[y][x] == colorIndex) out.add(P(x, y + 1))
+    /**
+     * Сахарные клетки каждого цвета с кэшем по gridVersion: сетка
+     * пересканируется один раз на изменение сетки (убор сахара), а не при
+     * каждом plan() каждого муравья. Содержимое множеств идентично прежнему
+     * sugarCellsOf — выбор цели и детерминизм симуляции не меняются.
+     */
+    private fun sugarTargetsOf(colorIndex: Int): Set<P> {
+        if (sugarTargetsVersion != gridVersion) {
+            sugarTargetsVersion = gridVersion
+            val byColor = Array(levelPalette.size) { mutableListOf<P>() }
+            for (y in 0 until H) for (x in 0 until W) {
+                val c = grid[y][x]
+                if (c in byColor.indices) byColor[c].add(P(x, y + 1))
+            }
+            for (i in sugarTargetsByColor.indices) sugarTargetsByColor[i] = byColor[i].toSet()
         }
-        return out
+        return sugarTargetsByColor[colorIndex]
     }
 
     /**
