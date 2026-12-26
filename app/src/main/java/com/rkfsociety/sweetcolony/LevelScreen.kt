@@ -563,7 +563,8 @@ private fun Field(game: Game) {
                                             ax + nX * side * r * 0.95f - dx * r * 0.3f,
                                             ay + nY * side * r * 0.95f - dy * r * 0.3f,
                                         ),
-                                        style = legStyle,
+                                        strokeWidth = legStyle.strokeWidth,
+                                        cap = legStyle.strokeCap,
                                     )
                                 }
                             }
@@ -573,7 +574,7 @@ private fun Field(game: Game) {
                                     head.x + nX * side * r * 0.72f + dx * r * 0.85f,
                                     head.y + nY * side * r * 0.72f + dy * r * 0.85f,
                                 )
-                                drawLine(color = darkColor, start = antBase, end = antTip, style = Stroke(width = cs * 0.045f))
+                                drawLine(color = darkColor, start = antBase, end = antTip, strokeWidth = cs * 0.045f)
                                 drawCircle(darkColor, cs * 0.055f, antTip)
                             }
 
