@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -110,7 +109,7 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
                 ) {
                     LevelNode(
                         level = level,
-                        unlockedMax = visibleCount,
+                        isCurrent = level == visibleCount,
                         onClick = { onLevelSelected(level) },
                     )
                     if (level > 1) {
@@ -129,19 +128,15 @@ fun MapScreen(unlocked: Int, onBack: () -> Unit, onLevelSelected: (Int) -> Unit)
 }
 
 @Composable
-private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
-    val unlocked = level <= unlockedMax
-    val completed = level < unlockedMax
-    val isCurrent = level == unlockedMax
+private fun LevelNode(level: Int, isCurrent: Boolean, onClick: () -> Unit) {
+    val completed = !isCurrent
     val cardBg = when {
         isCurrent -> Brush.horizontalGradient(listOf(SweetPalette.cardTop.lighten(0.08f), SweetPalette.cardBottom))
-        unlocked -> SweetPalette.cardBrush
-        else -> Brush.horizontalGradient(listOf(SweetPalette.dockBg, SweetPalette.bgBottom))
+        else -> SweetPalette.cardBrush
     }
     val borderColor = when {
         isCurrent -> SweetPalette.honey
-        completed -> SweetPalette.success.copy(alpha = 0.6f)
-        else -> SweetPalette.boardBorder.copy(alpha = 0.55f)
+        else -> SweetPalette.success.copy(alpha = 0.6f)
     }
 
     Row(
@@ -151,7 +146,7 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(cardBg)
             .border(if (isCurrent) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
-            .then(if (unlocked) Modifier.clickable(onClick = onClick) else Modifier)
+            .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -159,7 +154,7 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (unlocked) SweetPalette.dockBg else SweetPalette.slotBg)
+                .background(SweetPalette.dockBg)
                 .border(
                     width = if (isCurrent) 2.dp else 1.dp,
                     color = if (isCurrent) SweetPalette.honey else SweetPalette.boardBorder,
@@ -167,11 +162,7 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (unlocked) {
-                MiniPicturePreview(level = level, modifier = Modifier.fillMaxSize().padding(5.dp))
-            } else {
-                Text(text = "🔒", fontSize = 20.sp)
-            }
+            MiniPicturePreview(level = level, modifier = Modifier.fillMaxSize().padding(5.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -179,21 +170,13 @@ private fun LevelNode(level: Int, unlockedMax: Int, onClick: () -> Unit) {
                 text = "Уровень $level",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (unlocked) SweetPalette.cream else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = SweetPalette.cream,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = when {
-                    completed -> "Пройден ✓"
-                    isCurrent -> "Доступен — нажми, чтобы играть"
-                    else -> "Откроется после уровня ${level - 1}"
-                },
+                text = if (completed) "Пройден ✓" else "Доступен — нажми, чтобы играть",
                 fontSize = 12.sp,
-                color = when {
-                    completed -> SweetPalette.success
-                    isCurrent -> SweetPalette.honey
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                },
+                color = if (completed) SweetPalette.success else SweetPalette.honey,
             )
         }
         if (isCurrent) {
