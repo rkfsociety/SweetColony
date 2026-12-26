@@ -1,0 +1,66 @@
+package com.rkfsociety.sweetcolony
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * JVM-юнит-тесты стабильности ядра (docs/gdd.md → «Уровень», «Победа и
+ * поражение», AGENTS.md → Соглашения кода/детерминизм):
+ *
+ * 1) Детерминизм генерации: перезапуск уровня не меняет картину и исходный
+ *    состав сахара — всё выводится из seed'а номера уровня. Проверяются все
+ *    12 мотивов (уровни 1..12): это прямая защита от регрессий вроде падения
+ *    PathTest после добавления 12-го мотива в Pictures.motifs.
+ * 2) Инварианты исхода: `won` возможен только при `sugarLeft == 0`, а `won`
+ *    и `lost` никогда не истинны одновременно.
+ */
+class GameInvariantsTest {
+
+    @Test
+    fun `picture and sugar composition are identical across restarts for all 12 motifs`() {
+        for (level in 1..12) {
+            val a = Game(level)
+            val b = Game(level)
+            assertEquals(
+                "Уровень $level: картина должна воспроизводиться из seed'а номера уровня",
+                a.grid.contentDeepToString(), b.grid.contentDeepToString()
+            )
+            assertEquals(
+                "Уровень $level: исходный сахар должен совпадать при перезапуске",
+                a.sugarLeft, b.sugarLeft
+            )
+            assertTrue(
+                "Уровень $level: картина не должна быть пустой",
+                a.sugarLeft > 0
+            )
+        }
+    }
+
+    @Test
+    fun `won requires zero sugar and win-lose are exclusive`() {
+        val dt = 1.0 / 60.0
+        for (level in 1..12) {
+            val game = Game(level)
+            repeat(480) {
+                if (!game.won && !game.lost) {
+                    // Та же стратегия, что в PathTest: пробуем ставить верхние
+                    // гнёзда всех колонок, панель освобождается по мере выноса.
+                    for (c in 0 until Game.COLS) game.placeTopNest(c)
+                }
+                game.tick(dt)
+                assertFalse(
+                    "Уровень $level: won и lost не могут быть истинны одновременно",
+                    game.won && game.lost
+                )
+                if (game.won) {
+                    assertEquals(
+                        "Уровень $level: победа возможна только когда весь сахар унесён",
+                        0, game.sugarLeft
+                    )
+                }
+            }
+        }
+    }
+}
