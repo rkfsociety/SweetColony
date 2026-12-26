@@ -42,6 +42,32 @@
 - **SoundEngine.kt** — процедурный звук: фоновая музыка и SFX, синтезируемые
   в PCM без внешних аудиофайлов; создание/освобождение привязаны к lifecycle
   в `App.kt`.
+- **SugarResult.kt** — чистая модель итога уровня по собранному сахару:
+  `total`/`collected`, доля `fraction = collected / total`; строится через
+  `SugarResult.of(totalSugar, sugarLeft)` с зажимом в `[0, total]` и
+  защитой `total >= 1`; без зависимостей от Android и Compose, покрыта
+  юнит-тестами (данные для карточек победы/поражения).
+- **Канал обновлений GitHub Releases** (сеть только здесь):
+  - **UpdateClient.kt** — сетевой доступ строго к явно выбранному источнику
+    обновлений: запрос манифеста `latest.json` (`UPDATE_MANIFEST_URL`),
+    скачивание APK в папку `updates` каталога cache с ограничением размера,
+    посчётом SHA-256 на лету и ручным разбором редиректов; повторная проверка
+    файла (`verifyFile`) перед установкой.
+  - **UpdateProtocol.kt** — протокол канала: типы `ReleaseMetadata` и
+    `ApkIdentity`, строгий ограниченный JSON-парсер манифеста
+    (`FlatReleaseJson`: без дубликатов полей, вложений и escape-последовательностей),
+    проверки `isNewerRelease()` (versionCode и версия), `verifyPayload()`
+    (размер + SHA-256), `verifyApkIdentity()` (пакет, точная версия, набор
+    подписантов) и allow-list HTTPS-хостов GitHub в `requireUpdateUri()`.
+  - **UpdateController.kt** — один контроллер на foreground-активность:
+    состояния `UpdateState` (Idle / Checking / Current / Available / Downloading /
+    Ready / Verifying / Failed), сетевые операции в single-thread executor,
+    установка открывается системным установщиком только по явному нажатию
+    кнопки (`install()`); ошибки показываются безопасными сообщениями без URL
+    и внутренних деталей (`publicError`).
+  - **UpdateSettingsCard.kt** — Compose-карточка «Обновления»: установленная
+    версия, кнопка проверки, индикаторы прогресса поиска/скачивания/проверки и
+    кнопка «Установить» в состоянии Ready.
 
 ## Детерминизм
 
