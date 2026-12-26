@@ -230,8 +230,18 @@ object Pictures {
         return 0
     }
 
+    private fun horseshoe(nx: Double, ny: Double): Int {
+        // Подкова (символ удачи): П-образная дуга с зазором между рогами
+        val outer = nx * nx / (0.72 * 0.72) + ny * ny / (0.85 * 0.85)
+        val inner = nx * nx / (0.46 * 0.46) + ny * ny / (0.59 * 0.59)
+        if (outer <= 1 && inner > 1 && ny <= 0.35) return 2 // зазор между рогами — акцент
+        if (outer <= 1 && inner > 1 && ny <= 0.8) return 1 // ножки подковы
+        return 0
+    }
+
     private val motifs: List<ShapeFn> = listOf(
         ::heart, ::star, ::mushroom, ::flower, ::house,
         ::fish, ::tree, ::smiley, ::diamond, ::apple, ::cat, ::lollipop, ::butterfly,
+        ::horseshoe,
     )
 }
