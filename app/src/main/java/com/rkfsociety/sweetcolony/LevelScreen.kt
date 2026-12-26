@@ -563,8 +563,8 @@ private fun Field(game: Game) {
                                             ax + nX * side * r * 0.95f - dx * r * 0.3f,
                                             ay + nY * side * r * 0.95f - dy * r * 0.3f,
                                         ),
-                                        strokeWidth = legStyle.strokeWidth,
-                                        cap = legStyle.strokeCap,
+                                        strokeWidth = legStyle.width,
+                                        cap = legStyle.cap,
                                     )
                                 }
                             }
