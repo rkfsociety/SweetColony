@@ -221,8 +221,17 @@ object Pictures {
         return 0
     }
 
+    private fun butterfly(nx: Double, ny: Double): Int {
+        // Бабочка: акцентное тело по центру и две пары крыльев
+        val ax = abs(nx)
+        if (ax <= 0.08 && ny > -0.55 && ny <= 0.7) return 2 // тело — акцент
+        if ((ax - 0.42) * (ax - 0.42) / (0.4 * 0.4) + (ny + 0.38) * (ny + 0.38) / (0.4 * 0.4) <= 1) return 1 // верхние крылья
+        if ((ax - 0.32) * (ax - 0.32) / (0.3 * 0.3) + (ny - 0.35) * (ny - 0.35) / (0.34 * 0.34) <= 1) return 1 // нижние крылья
+        return 0
+    }
+
     private val motifs: List<ShapeFn> = listOf(
         ::heart, ::star, ::mushroom, ::flower, ::house,
-        ::fish, ::tree, ::smiley, ::diamond, ::apple, ::cat, ::lollipop,
+        ::fish, ::tree, ::smiley, ::diamond, ::apple, ::cat, ::lollipop, ::butterfly,
     )
 }

@@ -10,17 +10,18 @@ import org.junit.Test
  * поражение», AGENTS.md → Соглашения кода/детерминизм):
  *
  * 1) Детерминизм генерации: перезапуск уровня не меняет картину и исходный
- *    состав сахара — всё выводится из seed'а номера уровня. Проверяются все
- *    12 мотивов (уровни 1..12): это прямая защита от регрессий вроде падения
- *    PathTest после добавления 12-го мотива в Pictures.motifs.
+ *    состав сахара — всё выводится из seed'а номера уровня. Проверяются
+ *    уровни 1..13 (набор мотивов расширен до 13): это прямая защита от
+ *    регрессий вроде падения PathTest после добавления 12-го мотива в
+ *    Pictures.motifs.
  * 2) Инварианты исхода: `won` возможен только при `sugarLeft == 0`, а `won`
  *    и `lost` никогда не истинны одновременно.
  */
 class GameInvariantsTest {
 
     @Test
-    fun `picture and sugar composition are identical across restarts for all 12 motifs`() {
-        for (level in 1..12) {
+    fun `picture and sugar composition are identical across restarts for all motifs`() {
+        for (level in 1..13) {
             val a = Game(level)
             val b = Game(level)
             assertEquals(
