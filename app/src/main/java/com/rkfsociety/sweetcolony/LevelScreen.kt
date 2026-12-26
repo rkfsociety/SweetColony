@@ -547,6 +547,36 @@ private fun Field(game: Game) {
                             drawCircle(darkColor, r * 0.58f, thorax)
                             drawCircle(bodyColor, r * 0.68f, head)
 
+                            // Анатомия: шесть коротких лап от груди и пара усиков от головы.
+                            // Только отрисовка: поза фиксируется направлением движения, детерминизм не зависит.
+                            val nX = -dy
+                            val nY = dx
+                            val legStyle = Stroke(width = cs * 0.05f)
+                            for (i in 0..2) {
+                                val ax = cx + dx * ((i - 1) * r * 0.38f)
+                                val ay = cy + dy * ((i - 1) * r * 0.38f)
+                                for (side in listOf(-1f, 1f)) {
+                                    drawLine(
+                                        color = Color.Black.copy(alpha = 0.55f),
+                                        start = Offset(ax, ay),
+                                        end = Offset(
+                                            ax + nX * side * r * 0.95f - dx * r * 0.3f,
+                                            ay + nY * side * r * 0.95f - dy * r * 0.3f,
+                                        ),
+                                        style = legStyle,
+                                    )
+                                }
+                            }
+                            for (side in listOf(-1f, 1f)) {
+                                val antBase = Offset(head.x + nX * side * r * 0.18f, head.y + nY * side * r * 0.18f)
+                                val antTip = Offset(
+                                    head.x + nX * side * r * 0.72f + dx * r * 0.85f,
+                                    head.y + nY * side * r * 0.72f + dy * r * 0.85f,
+                                )
+                                drawLine(color = darkColor, start = antBase, end = antTip, style = Stroke(width = cs * 0.045f))
+                                drawCircle(darkColor, cs * 0.055f, antTip)
+                            }
+
                             // Муравей застрял (план пути пуст — глухой тупик): серое кольцо
                             // ожидания поверх тела. Маркер статичный: пока симуляция ждёт,
                             // состояние не меняется и кадр не перерисовывается лишний раз.
