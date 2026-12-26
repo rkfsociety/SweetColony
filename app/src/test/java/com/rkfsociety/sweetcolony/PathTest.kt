@@ -25,13 +25,22 @@ class PathTest {
         )
     }
 
-    /** Детерминированный сценарий: поставить верхние гнёзда всех колонок и прогнать тики. */
+    /**
+     * Детерминированный сценарий: играем как живой игрок — на каждом тике
+     * пробуем поставить верхние гнёзда всех колонок (панель освобождается
+     * по мере выноса сахара) и прогоняем тики. Одноразовой расстановки
+     * недостаточно: верхние гнёзда могут оказаться цветами, сахар которых
+     * пока недостижим, и симуляция просто простояла бы (так падал уровень 5
+     * после добавления 12-го мотива в Pictures.motifs).
+     */
     private fun simulate(level: Int): Game {
         val game = Game(level)
-        for (c in 0 until Game.COLS) game.placeTopNest(c)
         val dt = 1.0 / 60.0
-        repeat(300) {
-            if (!game.won && !game.lost) game.tick(dt)
+        repeat(480) {
+            if (!game.won && !game.lost) {
+                for (c in 0 until Game.COLS) game.placeTopNest(c)
+                game.tick(dt)
+            }
         }
         return game
     }
