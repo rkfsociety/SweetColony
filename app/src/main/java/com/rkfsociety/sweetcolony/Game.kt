@@ -91,7 +91,73 @@ class Game(
         for (idx in nests.indices) {
             columns[idx % COLS].add(nests[idx])
         }
+        promoteReachableColorsToTop()
         setupLinks(rnd)
+    }
+
+    /**
+     * Валидация играбельности раскладки буфера (project-precedent — откат
+     * нерешаемых связок в [setupLinks]/[isBufferSolvable]). В нетронутой
+     * картине цвет может существовать только во внутренних клетках, целиком
+     * окружённых чужим сахаром (например, акцент «глаз» у мотива «рыба»,
+     * Picture.kt fish(): единственная область со значением 2, вписана внутрь
+     * тела мотива): такой сахар недостижим, пока не разобран окружающий. Если
+     * верхние гнёзда всех колонок — такого цвета, условие поражения в [tick]
+     * (панель полна, ставить нечего, спавнить нечего) срабатывает преждевременно,
+     * ещё до первого муравья (инцидент: уровень 6, мотив «рыба»:
+     * sugarLeft 566->566, ticks=3, lost=true).
+     *
+     * Коррекция: до создания связок поднимаем в верхнюю позицию каждой колонки
+     * гнездо достижимого цвета — сначала из своей колонки, иначе из общего
+     * остатка. Вызов до [setupLinks] безопасен: linkId у всех гнёзд ещё -1,
+     * любые перестановки не ломают связки и проверку решаемости. rnd не
+     * потребляется — поток случайных чисел [setupLinks] не сдвигается. Раскладки,
+     * где верхушки колонок и так достижимы, не меняются, поэтому текущие
+     * прохождения уровней 1–5 и детерминизм от seed'а уровня сохраняются.
+     */
+    private fun promoteReachableColorsToTop() {
+        // Достижимость цвета в нетронутой картине: клетка сахара этого цвета
+        // касается открытого пространства (пустой клетки или края сетки), откуда
+        // муравей может подойти, не разбирая посторонний сахар.
+        val reachable = BooleanArray(levelPalette.size)
+        for (y in 0 until Pictures.H) {
+            for (x in 0 until Pictures.W) {
+                val v = grid[y][x]
+                if (v < 0) continue
+                val exposed = (x == 0 || grid[y][x - 1] < 0) ||
+                    (x == Pictures.W - 1 || grid[y][x + 1] < 0) ||
+                    (y == 0 || grid[y - 1][x] < 0) ||
+                    (y == Pictures.H - 1 || grid[y + 1][x] < 0)
+                if (exposed) reachable[v] = true
+            }
+        }
+        // Кандидаты-доноры: гнёзда достижимого цвета, не являющиеся вершиной
+        // своей колонки (вершина достижимого цвета уже корректна).
+        val pool = ArrayList<Nest>()
+        for (col in columns) {
+            val top = col.firstOrNull()
+            for (n in col) {
+                if (n !== top && reachable[n.colorIndex]) pool.add(n)
+            }
+        }
+        for (c in 0 until COLS) {
+            val col = columns[c]
+            if (col.isEmpty() || reachable[col[0].colorIndex]) continue
+            val ownIdx = col.indices.firstOrNull { it > 0 && reachable[col[it].colorIndex] }
+            val donor = if (ownIdx != null) col[ownIdx] else pool.firstOrNull() ?: continue
+            val oldTop = col[0]
+            if (ownIdx != null) {
+                col[ownIdx] = oldTop
+                col[0] = donor
+                pool.removeAll { it === donor }
+            } else {
+                col[0] = donor
+                val dc = columns.indexOfFirst { ch -> ch.any { it === donor } }
+                val dr = columns[dc].indexOfFirst { it === donor }
+                columns[dc][dr] = oldTop
+                pool.remove(donor)
+            }
+        }
     }
 
     /**
@@ -199,7 +265,11 @@ class Game(
         val nest = columns.getOrNull(columnIndex)?.getOrNull(rowIndex) ?: return null
         val freeSlots = panel.count { it == null }
         if (nest.linkId < 0) {
-            return if (freeSlots < 1) "На панели нет свободных ячеек" else null
+            return when {
+                rowIndex != 0 -> "Одиночное гнездо можно поставить только из верхнего ряда"
+                freeSlots < 1 -> "На панели нет свободных ячеек"
+                else -> null
+            }
         }
         val positions = findLinkPositions(nest.linkId)
         val allTopRow = positions.all { it.second == 0 }

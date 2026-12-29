@@ -50,12 +50,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.hypot
+import kotlin.math.sqrt
+
+// Стороны лап и усиков муравья: один неизменяемый список на файл
+// вместо двух listOf(-1f, 1f) на каждого муравья каждый кадр.
+private val ANT_SIDES = listOf(-1f, 1f)
 
 @Composable
 fun LevelScreen(
@@ -527,7 +532,7 @@ private fun Field(game: Game) {
                             val next = ant.path.firstOrNull()
                             val rawDx = if (next != null) next.x - ant.x else 0f
                             val rawDy = if (next != null) next.y - ant.y else -1f
-                            val len = hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
+                            val len = sqrt(rawDx * rawDx + rawDy * rawDy)
                             val dx = if (len > 1e-3f) rawDx / len else 0f
                             val dy = if (len > 1e-3f) rawDy / len else -1f
 
@@ -555,7 +560,7 @@ private fun Field(game: Game) {
                             for (i in 0..2) {
                                 val ax = cx + dx * ((i - 1) * r * 0.38f)
                                 val ay = cy + dy * ((i - 1) * r * 0.38f)
-                                for (side in listOf(-1f, 1f)) {
+                                for (side in ANT_SIDES) {
                                     drawLine(
                                         color = Color.Black.copy(alpha = 0.55f),
                                         start = Offset(ax, ay),
@@ -568,7 +573,7 @@ private fun Field(game: Game) {
                                     )
                                 }
                             }
-                            for (side in listOf(-1f, 1f)) {
+                            for (side in ANT_SIDES) {
                                 val antBase = Offset(head.x + nX * side * r * 0.18f, head.y + nY * side * r * 0.18f)
                                 val antTip = Offset(
                                     head.x + nX * side * r * 0.72f + dx * r * 0.85f,
@@ -729,6 +734,39 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
             }
         }
 
+        val density = LocalDensity.current
+        // Пунктир скрытых связей зависит только от плотности — считаем один раз через remember.
+        val dashEffect = remember(density) {
+            PathEffect.dashPathEffect(floatArrayOf(with(density) { 4.dp.toPx() }, with(density) { 4.dp.toPx() }), 0f)
+        }
+        // Группы точек связок и их порядок считаются в фазе композиции (пересчёт при изменении
+        // columns), а не при каждой перерисовке Canvas: те же точки, тот же детерминированный
+        // порядок обхода по linkId (как в Game.kt, isBufferSolvable), меньше аллокаций в кадре.
+        val linkLines = with(density) {
+            val sw = slotW.toPx()
+            val hg = hGap.toPx()
+            val vg = vGap.toPx()
+            val ts = topSize.toPx()
+            val ss = subSize.toPx()
+
+            fun centerOf(c: Int, r: Int): Offset {
+                val cx = c * (sw + hg) + sw / 2f
+                val cy = if (r == 0) ts / 2f else ts + vg + (r - 1) * (ss + vg) + ss / 2f
+                return Offset(cx, cy)
+            }
+
+            val groups = HashMap<Int, MutableList<Offset>>()
+            for (c in 0 until Game.COLS) {
+                for (r in 0 until Game.VISIBLE) {
+                    val nest = game.columns[c].getOrNull(r) ?: continue
+                    if (nest.linkId >= 0) {
+                        groups.getOrPut(nest.linkId) { mutableListOf() }.add(centerOf(c, r))
+                    }
+                }
+            }
+            groups.keys.sorted().map { id -> id to groups.getValue(id) }
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -779,31 +817,9 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                         .width(slotW * Game.COLS + hGap * (Game.COLS - 1))
                         .height(topSize + subSize * (Game.VISIBLE - 1) + vGap * (Game.VISIBLE - 1))
                 ) {
-                    val sw = slotW.toPx()
-                    val hg = hGap.toPx()
-                    val vg = vGap.toPx()
-                    val ts = topSize.toPx()
-                    val ss = subSize.toPx()
-
-                    fun centerOf(c: Int, r: Int): Offset {
-                        val cx = c * (sw + hg) + sw / 2f
-                        val cy = if (r == 0) ts / 2f else ts + vg + (r - 1) * (ss + vg) + ss / 2f
-                        return Offset(cx, cy)
-                    }
-
-                    val groups = HashMap<Int, MutableList<Offset>>()
-                    for (c in 0 until Game.COLS) {
-                        for (r in 0 until Game.VISIBLE) {
-                            val nest = game.columns[c].getOrNull(r) ?: continue
-                            if (nest.linkId >= 0) {
-                                groups.getOrPut(nest.linkId) { mutableListOf() }.add(centerOf(c, r))
-                            }
-                        }
-                    }
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
-                    // Детерминированный порядок обхода (как в Game.kt, isBufferSolvable): sort по linkId
-                    for (linkId in groups.keys.sorted()) {
-                        val pts = groups.getValue(linkId)
+                    // Точки и порядок связок подготовлены в фазе композиции (linkLines выше);
+                    // здесь только отрисовка — детерминированный порядок по linkId сохранён.
+                    for ((linkId, pts) in linkLines) {
                         val lc = linkColors[linkId % linkColors.size]
                         for (i in 0 until pts.size - 1) {
                             drawLine(
