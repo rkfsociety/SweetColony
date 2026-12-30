@@ -41,6 +41,16 @@ class UpdateProtocolTest {
         rejects { parseReleaseMetadata(json.replace("}", """, "apk_url": "https://bad.example/x.apk"}""")) }
         rejects { parseReleaseMetadata(json.replace("}", """, "version_code": 3}""")) }
         rejects { parseReleaseMetadata(json.replace("}", """, "certificate_sha256": "bad"}""")) }
+        rejects { parseReleaseMetadata("{}") }
+        rejects { parseReleaseMetadata(json.replace("\"version_code\": 2", "\"version_code\": true")) }
+        rejects { parseReleaseMetadata(json.replace("\"sha256:$digest\"", "null")) }
+        rejects { parseReleaseMetadata(json.replace("\"size\": 123", "\"size\": 1.5")) }
+        rejects { parseReleaseMetadata(json.replace("\"size\": 123", "\"size\": -1")) }
+        rejects { parseReleaseMetadata(json.replace("\"version_code\": 2", "\"version_code\": 02")) }
+        rejects { parseReleaseMetadata(json + ";") }
+        val upperDigestRelease = parseReleaseMetadata(json.replace(digest, digest.uppercase()))
+        assertEquals(digest, upperDigestRelease.sha256)
+        verifyPayload(upperDigestRelease, upperDigestRelease.size, digest.uppercase())
     }
 
     @Test
@@ -78,5 +88,19 @@ class UpdateProtocolTest {
             "https://github.com/rkfsociety/SweetColony/releases/../other",
             "https://github.com/rkfsociety/SweetColony/releases/x#fragment",
         )) rejects { requireUpdateUri(URI(invalid)) }
+    }
+
+    @Test
+    fun unparsableInstalledVersionIsSimplyNotNewer() {
+        val release = parseReleaseMetadata(json)
+        // Установленная версия «beta» не парсится как X.Y.Z: штатно возвращаем
+        // false без исключения, даже если манифест новее по versionCode.
+        assertFalse(isNewerRelease(release, installed.copy(versionName = "beta")))
+        assertFalse(isNewerRelease(release, installed.copy(versionName = "")))
+        assertFalse(isNewerRelease(release, installed.copy(versionName = "0.2")))
+        // Валидная старая версия по-прежнему проходит через ветку сравнения и даёт true.
+        assertTrue(isNewerRelease(release, installed.copy(versionName = "0.1.0")))
+        // Валидная более новая установленная версия по-прежнему запрещена требованием.
+        rejects { isNewerRelease(release, installed.copy(versionName = "0.3.0")) }
     }
 }

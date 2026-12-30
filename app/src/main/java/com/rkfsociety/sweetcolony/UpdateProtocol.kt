@@ -139,7 +139,10 @@ private class FlatReleaseJson(private val input: String) {
 internal fun isNewerRelease(release: ReleaseMetadata, installed: ApkIdentity): Boolean {
     if (release.versionCode <= installed.versionCode) return false
     val newer = versionParts(release.version)
-    val older = versionParts(installed.versionName)
+    // Если установленная версия не парсится как X.Y.Z, без исключения считаем
+    // её несравнимой и возвращаем false: достоверно утверждать «кандидат новее»
+    // нельзя. Это штатная ситуация (например, версия из BuildConfig), а не ошибка.
+    val older = runCatching { versionParts(installed.versionName) }.getOrNull() ?: return false
     val comparison = newer.zip(older).firstOrNull { (left, right) -> left != right }
     require(comparison != null && comparison.first > comparison.second) {
         "Версия в описании обновления не новее установленной."
