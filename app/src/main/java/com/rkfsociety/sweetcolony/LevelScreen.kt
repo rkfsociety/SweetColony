@@ -62,6 +62,17 @@ import kotlin.math.sqrt
 // вместо двух listOf(-1f, 1f) на каждого муравья каждый кадр.
 private val ANT_SIDES = listOf(-1f, 1f)
 
+// Константные цвета/градиенты кадра: вынесены на уровень файла, чтобы не
+// пересоздавать аллокации при каждой перерисовке. Значения идентичны
+// прежним инлайновым (цвета — константы SweetPalette, lighten/darken чистые).
+private val sugarShine = Color.White.copy(alpha = 0.48f)
+private val boardBackgroundBrush = Brush.verticalGradient(
+    listOf(SweetPalette.boardBg.lighten(0.045f), SweetPalette.boardBg.darken(0.13f))
+)
+private val dockCellBrush = Brush.verticalGradient(
+    listOf(SweetPalette.dockBg, SweetPalette.slotBg)
+)
+
 @Composable
 fun LevelScreen(
     levelNumber: Int,
@@ -451,11 +462,7 @@ private fun Field(game: Game) {
                 modifier = Modifier
                     .width(boardWidth)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(SweetPalette.boardBg.lighten(0.045f), SweetPalette.boardBg.darken(0.13f))
-                        )
-                    )
+                    .background(boardBackgroundBrush)
                     .border(1.5.dp, SweetPalette.boardBorder, RoundedCornerShape(16.dp))
                     .padding(boardPad),
                 contentAlignment = Alignment.Center,
@@ -516,7 +523,7 @@ private fun Field(game: Game) {
                                 size = Size((s - 0.6f).coerceAtLeast(0.5f), s * 0.22f),
                             )
                             drawRect(
-                                color = Color.White.copy(alpha = 0.48f),
+                                color = sugarShine,
                                 topLeft = Offset(px + pad + 0.5f, py + pad + 0.4f),
                                 size = Size(s * 0.28f, s * 0.22f),
                             )
@@ -669,7 +676,7 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(Brush.verticalGradient(listOf(SweetPalette.dockBg, SweetPalette.slotBg)))
+                    .background(dockCellBrush)
                     .border(
                         width = 1.dp,
                         color = if (nest != null) levelPalette[nest.colorIndex].lighten(0.25f)
