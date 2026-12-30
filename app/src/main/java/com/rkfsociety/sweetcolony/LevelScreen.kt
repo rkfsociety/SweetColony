@@ -500,6 +500,20 @@ private fun Field(game: Game) {
                         val cr = CornerRadius((cs * 0.18f).coerceAtLeast(1f))
                         val pad = (cs * 0.06f).coerceAtLeast(0.3f)
                         val s = cs - pad * 2f
+                        // контактные тени всех кубиков одним проходом до тел
+                        val dx = cs * 0.10f
+                        val dy = cs * 0.10f
+                        for (y in 0 until Game.H) for (x in 0 until Game.W) {
+                            if (game.grid[y][x] < 0) continue
+                            val px = x * cs
+                            val py = (y + 1) * cs
+                            drawRoundRect(
+                                color = Color.Black.copy(alpha = 0.25f),
+                                topLeft = Offset(px + pad + dx, py + pad + dy),
+                                size = Size(s, s),
+                                cornerRadius = cr,
+                            )
+                        }
                         for (y in 0 until Game.H) for (x in 0 until Game.W) {
                             val c = game.grid[y][x]
                             if (c < 0) continue
@@ -522,10 +536,11 @@ private fun Field(game: Game) {
                                 topLeft = Offset(px + pad + 0.3f, py + pad + 0.2f),
                                 size = Size((s - 0.6f).coerceAtLeast(0.5f), s * 0.22f),
                             )
-                            drawRect(
-                                color = sugarShine,
+                            drawRoundRect(
+                                color = sugarShine.copy(alpha = 0.6f),
                                 topLeft = Offset(px + pad + 0.5f, py + pad + 0.4f),
                                 size = Size(s * 0.28f, s * 0.22f),
+                                cornerRadius = cr,
                             )
                         }
                     }
