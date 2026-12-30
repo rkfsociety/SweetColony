@@ -64,6 +64,9 @@ class Game(
     private var gridVersion = 0
     private val reachableByColor = IntArray(levelPalette.size)
     private var reachableVersion = -1
+    private var layoutVersion = 0
+    private var cachedAnyCanPlaceVersion = -1
+    private var cachedAnyCanPlace = false
     private var sugarTargetsVersion = -1
     private val sugarTargetsByColor = Array(levelPalette.size) { emptySet<P>() }
     private val pitTargets: Set<P> = pitXs().mapTo(HashSet()) { P(it, 0) }
@@ -301,6 +304,7 @@ class Game(
         if (nest.linkId < 0) {
             val slot = panel.indexOfFirst { it == null }
             panel[slot] = columns[columnIndex].removeAt(rowIndex)
+            layoutVersion++
             Log.d(TAG, "placeNest(col=$columnIndex, row=$rowIndex) -> panel slot $slot")
             return true
         }
@@ -310,6 +314,7 @@ class Game(
         for ((c, r) in positions.sortedWith(compareByDescending<Pair<Int, Int>> { it.first }.thenByDescending { it.second })) {
             columns[c].removeAt(r)
         }
+        layoutVersion++
         for (n in placed) {
             val slot = panel.indexOfFirst { it == null }
             panel[slot] = n
@@ -320,6 +325,15 @@ class Game(
 
     /** Поставить верхнее гнездо колонки на первую свободную ячейку панели. */
     fun placeTopNest(columnIndex: Int): Boolean = placeNest(columnIndex, 0)
+
+    /**
+     * Можно ли сейчас поставить хотя бы одно гнездо или связку из буфера на
+     * панель. Логика дословно прежняя; в [tick] закэширована по [layoutVersion],
+     * инкрементируемому во всех точках изменения panel.
+     */
+    private fun computeAnyCanPlace(): Boolean = (0 until COLS).any { c ->
+        (0 until min(columns[c].size, VISIBLE)).any { r -> canPlaceNest(c, r) }
+    }
 
     /** Шаг симуляции; dt — секунды с прошлого кадра. */
     fun tick(dt: Double) {
@@ -343,7 +357,7 @@ class Game(
                         nest.antsLeft--
                         seekingByColor[c]++
                         ants.add(Ant(c, panelX(i).toFloat(), PANEL_Y.toFloat()))
-                        if (nest.antsLeft == 0) panel[i] = null // гнездо иссякло и исчезает
+                        if (nest.antsLeft == 0) { panel[i] = null; layoutVersion++ } // гнездо иссякло и исчезает
                     }
                 } else {
                     // Ждём, пока откроется путь к сахару; при открытии выйдет сразу
@@ -364,9 +378,11 @@ class Game(
         val anyNestCanSpawn = panel.any { nest ->
             nest != null && nest.antsLeft > 0 && reachableByColor[nest.colorIndex] > 0
         }
-        val anyCanPlace = (0 until COLS).any { c ->
-            (0 until min(columns[c].size, VISIBLE)).any { r -> canPlaceNest(c, r) }
+        if (cachedAnyCanPlaceVersion != layoutVersion) {
+            cachedAnyCanPlace = computeAnyCanPlace()
+            cachedAnyCanPlaceVersion = layoutVersion
         }
+        val anyCanPlace = cachedAnyCanPlace
         val everythingSpent = panel.all { it == null } && columns.all { it.isEmpty() }
         if (sugarLeft > 0 &&
             ((!anyCanPlace && !anyWorking && !anyNestCanSpawn) || (everythingSpent && ants.isEmpty()))
