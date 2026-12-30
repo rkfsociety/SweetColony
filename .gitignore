@@ -11,3 +11,10 @@ build.log
 keystore.properties
 *.jks
 *.keystore
+
+# Python-кэш (scripts/)
+__pycache__/
+*.pyc
+
+# Служебные каталоги worktree Улья
+.evohime/
