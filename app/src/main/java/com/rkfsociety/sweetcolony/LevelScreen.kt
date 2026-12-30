@@ -525,6 +525,17 @@ private fun Field(game: Game) {
                     // муравьи поверх поля (выходят из верхнего края гнёзд в ряд y = PANEL_Y)
                     Canvas(modifier = Modifier.matchParentSize()) {
                         val cs = size.width / Game.W
+                        // Константные стили/цвета кадра: вынесены из цикла по муравьям,
+                        // чтобы не аллоцировать их заново для каждого муравья на кадре.
+                        // Значения идентичны прежним инлайновым.
+                        val legStyle = Stroke(width = cs * 0.05f)
+                        val shadowBlack = Color.Black.copy(alpha = 0.45f)   // тень под телом
+                        val outlineBlack = Color.Black.copy(alpha = 0.55f)  // лапы и подложка индикатора
+                        val stuckRingBlack = Color.Black.copy(alpha = 0.35f) // outer-кольцо застрявшего
+                        val stuckOuterStroke = Stroke(width = cs * 0.14f)
+                        val stuckInnerStroke = Stroke(width = cs * 0.08f)
+                        val sugarCubeCorner = CornerRadius(1.dp.toPx())
+                        val sugarInnerCorner = CornerRadius(0.8.dp.toPx())
                         for (ant in game.ants) {
                             if (ant.y > Game.PANEL_Y + 0.5f || ant.y < 0f) continue
                             val cx = (ant.x + 0.5f) * cs
@@ -544,8 +555,8 @@ private fun Field(game: Game) {
                             val head = Offset(cx + dx * r * 0.75f, cy + dy * r * 0.75f)
 
                             // мягкая тень под телом
-                            drawCircle(Color.Black.copy(alpha = 0.45f), r * 0.95f, abdomen + Offset(0f, 1.5f))
-                            drawCircle(Color.Black.copy(alpha = 0.45f), r * 0.75f, head + Offset(0f, 1.5f))
+                            drawCircle(shadowBlack, r * 0.95f, abdomen + Offset(0f, 1.5f))
+                            drawCircle(shadowBlack, r * 0.75f, head + Offset(0f, 1.5f))
                             // брюшко, грудь, голова
                             drawCircle(darkColor, r * 0.92f, abdomen)
                             drawCircle(bodyColor, r * 0.72f, abdomen - Offset(0f, r * 0.12f))
@@ -556,13 +567,12 @@ private fun Field(game: Game) {
                             // Только отрисовка: поза фиксируется направлением движения, детерминизм не зависит.
                             val nX = -dy
                             val nY = dx
-                            val legStyle = Stroke(width = cs * 0.05f)
                             for (i in 0..2) {
                                 val ax = cx + dx * ((i - 1) * r * 0.38f)
                                 val ay = cy + dy * ((i - 1) * r * 0.38f)
                                 for (side in ANT_SIDES) {
                                     drawLine(
-                                        color = Color.Black.copy(alpha = 0.55f),
+                                        color = outlineBlack,
                                         start = Offset(ax, ay),
                                         end = Offset(
                                             ax + nX * side * r * 0.95f - dx * r * 0.3f,
@@ -588,16 +598,16 @@ private fun Field(game: Game) {
                             // состояние не меняется и кадр не перерисовывается лишний раз.
                             if (ant.stuck) {
                                 drawCircle(
-                                    color = Color.Black.copy(alpha = 0.35f),
+                                    color = stuckRingBlack,
                                     radius = r * 1.45f,
                                     center = Offset(cx, cy),
-                                    style = Stroke(width = cs * 0.14f),
+                                    style = stuckOuterStroke,
                                 )
                                 drawCircle(
                                     color = SweetPalette.muted,
                                     radius = r * 1.35f,
                                     center = Offset(cx, cy),
-                                    style = Stroke(width = cs * 0.08f),
+                                    style = stuckInnerStroke,
                                 )
                             }
 
@@ -609,20 +619,20 @@ private fun Field(game: Game) {
                                     color = Color.White,
                                     topLeft = Offset(sugarPos.x - cube / 2f, sugarPos.y - cube / 2f),
                                     size = Size(cube, cube),
-                                    cornerRadius = CornerRadius(1.dp.toPx()),
+                                    cornerRadius = sugarCubeCorner,
                                 )
                                 drawRoundRect(
                                     color = lightPalette[ant.colorIndex],
                                     topLeft = Offset(sugarPos.x - cube * 0.35f, sugarPos.y - cube * 0.35f),
                                     size = Size(cube * 0.7f, cube * 0.7f),
-                                    cornerRadius = CornerRadius(0.8.dp.toPx()),
+                                    cornerRadius = sugarInnerCorner,
                                 )
                             }
 
                             // Застрял: точка-индикатор над головой (цвет из levelPalette, контраст — тёмная подложка)
                             if (ant.stuck) {
                                 val indC = Offset(cx, cy - r * 2.15f)
-                                drawCircle(Color.Black.copy(alpha = 0.55f), cs * 0.34f, indC)
+                                drawCircle(outlineBlack, cs * 0.34f, indC)
                                 drawCircle(levelPalette[ant.colorIndex], cs * 0.28f, indC)
                                 drawRect(Color.White, topLeft = Offset(indC.x - cs * 0.045f, indC.y - cs * 0.17f), size = Size(cs * 0.09f, cs * 0.17f))
                                 drawCircle(Color.White, cs * 0.045f, Offset(indC.x, indC.y + cs * 0.12f))
