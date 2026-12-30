@@ -43,7 +43,10 @@ class GameInvariantsTest {
     @Test
     fun `won requires zero sugar and win-lose are exclusive`() {
         val dt = 1.0 / 60.0
-        for (level in 1..12) {
+        // Диапазон 1..30 намеренно: покрывает потолок в 5 связок
+        // (1 + (level - 2) / 2 с coerceAtMost(5), активно со ~12-го уровня)
+        // и все 14 мотивов внутри симуляции.
+        for (level in 1..30) {
             val game = Game(level)
             repeat(480) {
                 if (!game.won && !game.lost) {

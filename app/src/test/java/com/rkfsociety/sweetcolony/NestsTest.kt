@@ -91,7 +91,9 @@ class NestsTest {
         for (nest in Game(1).columns.flatten()) {
             assertEquals("На уровне 1 все гнёзда должны быть одиночными", -1, nest.linkId)
         }
-        for (level in listOf(2, 4, 5, 9)) {
+        // 12 и 25 — фактически проверяют ветку coerceAtMost(5): формула
+        // 1 + (level - 2) / 2 без зажима дала бы 6 и 12 связок.
+        for (level in listOf(2, 4, 5, 9, 12, 25)) {
             val game = Game(level)
             val targetLinks = (1 + (level - 2) / 2).coerceAtMost(5)
             val positionsByLink = HashMap<Int, MutableList<Pair<Int, Int>>>()
