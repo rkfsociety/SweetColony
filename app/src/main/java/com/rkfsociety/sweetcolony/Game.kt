@@ -463,6 +463,12 @@ class Game(
         ant.stuckVersion = -1
     }
 
+    // Буферы BFS для refreshReachable(), переиспользуются между прогонами:
+    // убираем аллокацию BooleanArray/IntArray (~W*(PANEL_Y+1) элементов) при
+    // каждом gridVersion++; заполняются перед каждым прогоном, семантика та же.
+    private var reachVisited = BooleanArray(W * (PANEL_Y + 1))
+    private var reachQueue = IntArray(W * (PANEL_Y + 1))
+
     /**
      * Подсчёт достижимых из коридора сахарных пикселей каждого цвета.
      * Пересчитывается только при изменении сетки (gridVersion).
@@ -472,8 +478,12 @@ class Game(
         reachableVersion = gridVersion
         reachableByColor.fill(0)
         val total = W * (PANEL_Y + 1)
-        val visited = BooleanArray(total)
-        val q = IntArray(total)
+        if (reachVisited.size != total) {
+            reachVisited = BooleanArray(total)
+            reachQueue = IntArray(total)
+        }
+        val visited = reachVisited.apply { fill(false) }
+        val q = reachQueue
         var head = 0
         var tail = 0
         val startIdx = PANEL_Y * W

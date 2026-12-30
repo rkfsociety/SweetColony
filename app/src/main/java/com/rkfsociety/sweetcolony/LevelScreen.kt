@@ -672,6 +672,23 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
     ) {
         repeat(Game.PANEL) { i ->
             val nest = game.panel[i]
+            // Цвет рамки и градиент гнёзда зависят только от его colorIndex:
+            // считаем через remember, чтобы не пересоздавать на каждой рекомпозиции.
+            val cellBorderColor = remember(nest?.colorIndex) {
+                if (nest != null) levelPalette[nest.colorIndex].lighten(0.25f)
+                else SweetPalette.slotBorder.copy(alpha = 0.7f)
+            }
+            val cellBrush = remember(nest?.colorIndex) {
+                val colorIndex = nest?.colorIndex
+                if (colorIndex == null) {
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                } else {
+                    val base = levelPalette[colorIndex]
+                    Brush.verticalGradient(
+                        listOf(base.lighten(0.18f), base.darken(0.18f))
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -679,8 +696,7 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
                     .background(dockCellBrush)
                     .border(
                         width = 1.dp,
-                        color = if (nest != null) levelPalette[nest.colorIndex].lighten(0.25f)
-                        else SweetPalette.slotBorder.copy(alpha = 0.7f),
+                        color = cellBorderColor,
                         shape = RoundedCornerShape(9.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -693,17 +709,12 @@ private fun NestPanel(game: Game, modifier: Modifier = Modifier) {
                         fontWeight = FontWeight.Medium,
                     )
                 } else {
-                    val base = levelPalette[nest.colorIndex]
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(2.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(base.lighten(0.18f), base.darken(0.18f))
-                                )
-                            ),
+                            .background(cellBrush),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -756,32 +767,38 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
         val dashEffect = remember(density) {
             PathEffect.dashPathEffect(floatArrayOf(with(density) { 4.dp.toPx() }, with(density) { 4.dp.toPx() }), 0f)
         }
-        // Группы точек связок и их порядок считаются в фазе композиции (пересчёт при изменении
-        // columns), а не при каждой перерисовке Canvas: те же точки, тот же детерминированный
-        // порядок обхода по linkId (как в Game.kt, isBufferSolvable), меньше аллокаций в кадре.
-        val linkLines = with(density) {
-            val sw = slotW.toPx()
-            val hg = hGap.toPx()
-            val vg = vGap.toPx()
-            val ts = topSize.toPx()
-            val ss = subSize.toPx()
+        // Группы точек связок и их порядок кешируются по составу видимых ячеек колонок:
+        // при приходке/уходе гнезда ключ меняется и связи пересчитываются, иначе результат
+        // берётся из кэша. Тот же детерминированный порядок обхода по linkId (как в Game.kt,
+        // isBufferSolvable), меньше аллокаций в фазе композиции и в кадре.
+        val columnsKey = game.columns.map { col ->
+            (0 until Game.VISIBLE).map { r -> col.getOrNull(r)?.linkId ?: -1 }
+        }
+        val linkLines = remember(density, hGap, columnsKey) {
+            with(density) {
+                val sw = slotW.toPx()
+                val hg = hGap.toPx()
+                val vg = vGap.toPx()
+                val ts = topSize.toPx()
+                val ss = subSize.toPx()
 
-            fun centerOf(c: Int, r: Int): Offset {
-                val cx = c * (sw + hg) + sw / 2f
-                val cy = if (r == 0) ts / 2f else ts + vg + (r - 1) * (ss + vg) + ss / 2f
-                return Offset(cx, cy)
-            }
+                fun centerOf(c: Int, r: Int): Offset {
+                    val cx = c * (sw + hg) + sw / 2f
+                    val cy = if (r == 0) ts / 2f else ts + vg + (r - 1) * (ss + vg) + ss / 2f
+                    return Offset(cx, cy)
+                }
 
-            val groups = HashMap<Int, MutableList<Offset>>()
-            for (c in 0 until Game.COLS) {
-                for (r in 0 until Game.VISIBLE) {
-                    val nest = game.columns[c].getOrNull(r) ?: continue
-                    if (nest.linkId >= 0) {
-                        groups.getOrPut(nest.linkId) { mutableListOf() }.add(centerOf(c, r))
+                val groups = HashMap<Int, MutableList<Offset>>()
+                for (c in 0 until Game.COLS) {
+                    for (r in 0 until Game.VISIBLE) {
+                        val nest = game.columns[c].getOrNull(r) ?: continue
+                        if (nest.linkId >= 0) {
+                            groups.getOrPut(nest.linkId) { mutableListOf() }.add(centerOf(c, r))
+                        }
                     }
                 }
+                groups.keys.sorted().map { id -> id to groups.getValue(id) }
             }
-            groups.keys.sorted().map { id -> id to groups.getValue(id) }
         }
 
         Column(
@@ -876,6 +893,25 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                                 val orbSize = if (row == 0) topSize else subSize
                                 val base = if (nest != null) levelPalette[nest.colorIndex] else null
                                 val linkColor = if (isLinked && nest != null) linkColors[nest.linkId % linkColors.size] else null
+                                // Градиент сферы зависит только от цвета гнезда, canPlace и isTop:
+                                // кэшируем Brush по этим ключам, результат тот же.
+                                val orbBrush = remember(nest?.colorIndex, canPlace, isTop) {
+                                    val orbBase = nest?.colorIndex?.let { levelPalette[it] }
+                                    when {
+                                        orbBase != null && canPlace -> Brush.radialGradient(
+                                            colors = listOf(orbBase.lighten(0.30f), orbBase, orbBase.darken(0.25f)),
+                                        )
+                                        orbBase != null && isTop -> Brush.verticalGradient(
+                                            listOf(orbBase.lighten(0.08f).copy(alpha = 0.90f), orbBase.darken(0.30f).copy(alpha = 0.90f))
+                                        )
+                                        orbBase != null -> Brush.verticalGradient(
+                                            listOf(orbBase.copy(alpha = 0.62f), orbBase.darken(0.24f).copy(alpha = 0.58f))
+                                        )
+                                        else -> Brush.verticalGradient(
+                                            listOf(SweetPalette.slotBg.copy(alpha = 0.65f), SweetPalette.slotBg.copy(alpha = 0.4f))
+                                        )
+                                    }
+                                }
                                 Box(
                                     modifier = Modifier
                                         .width(slotW)
@@ -886,22 +922,7 @@ private fun NestArrivals(game: Game, onPlaced: () -> Unit) {
                                         modifier = Modifier
                                             .size(orbSize)
                                             .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    base != null && canPlace -> Brush.radialGradient(
-                                                        colors = listOf(base.lighten(0.30f), base, base.darken(0.25f)),
-                                                    )
-                                                    base != null && isTop -> Brush.verticalGradient(
-                                                        listOf(base.lighten(0.08f).copy(alpha = 0.90f), base.darken(0.30f).copy(alpha = 0.90f))
-                                                    )
-                                                    base != null -> Brush.verticalGradient(
-                                                        listOf(base.copy(alpha = 0.62f), base.darken(0.24f).copy(alpha = 0.58f))
-                                                    )
-                                                    else -> Brush.verticalGradient(
-                                                        listOf(SweetPalette.slotBg.copy(alpha = 0.65f), SweetPalette.slotBg.copy(alpha = 0.4f))
-                                                    )
-                                                }
-                                            )
+                                            .background(orbBrush)
                                             .then(
                                                 when {
                                                     canPlace -> Modifier.border(2.5.dp, SweetPalette.honey, CircleShape)
